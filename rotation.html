@@ -1,0 +1,1254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2D Rotation Solver</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html, body {
+            height: 100vh;
+            width: 100vw;
+            overflow: hidden;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            color: #ffffff;
+            background: #050816;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.03); border-radius: 8px; }
+        ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.2); border-radius: 8px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.4); }
+
+        /* Background Animated Orbs */
+        .background {
+            position: fixed;
+            inset: 0;
+            z-index: -5;
+            overflow: hidden;
+            background:
+                radial-gradient(circle at 50% 20%, #15295f 0%, transparent 35%),
+                linear-gradient(135deg, #050816, #0b1028 50%, #080515);
+        }
+
+        .orb {
+            position: absolute;
+            border-radius: 50%;
+            filter: blur(80px);
+            opacity: 0.55;
+            animation: float 14s ease-in-out infinite alternate;
+        }
+
+        .orb.one { width: 450px; height: 450px; background: #2878ff; top: 5%; left: -10%; }
+        .orb.two { width: 380px; height: 380px; background: #a329ff; top: 35%; right: -8%; animation-delay: -4s; }
+        .orb.three { width: 320px; height: 320px; background: #00d9ff; bottom: -5%; left: 35%; animation-delay: -7s; }
+
+        @keyframes float {
+            0% { transform: translate(0, 0) scale(1); }
+            100% { transform: translate(80px, -60px) scale(1.15); }
+        }
+
+        /* Mouse Ambient Pointer Glow */
+        .mouse-glow {
+            position: fixed;
+            width: 450px;
+            height: 450px;
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: -1;
+            background: radial-gradient(circle, rgba(94, 220, 255, 0.12), transparent 65%);
+            transform: translate(-50%, -50%);
+            transition: opacity 0.2s;
+        }
+
+        .glass {
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.03));
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            box-shadow:
+                inset 0 1px 0 rgba(255, 255, 255, 0.22),
+                inset 0 -1px rgba(255, 255, 255, 0.04),
+                0 30px 80px rgba(0, 0, 0, 0.35);
+            backdrop-filter: blur(28px) saturate(140%);
+            -webkit-backdrop-filter: blur(28px) saturate(140%);
+        }
+
+        .glass-inner {
+            background: rgba(5, 8, 22, 0.65);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.4);
+        }
+
+        /* Interactive Buttons */
+        .ui-btn {
+            position: relative;
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            color: #ffffff;
+            font-weight: 600;
+            box-shadow: inset 0 1px rgba(255, 255, 255, 0.2), 0 10px 25px rgba(0, 0, 0, 0.25);
+            transition: all 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .ui-btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            background: rgba(255, 255, 255, 0.16);
+            border-color: rgba(255, 255, 255, 0.35);
+            box-shadow: 0 15px 35px rgba(94, 220, 255, 0.25);
+        }
+
+        .ui-btn:active:not(:disabled) {
+            transform: translateY(1px);
+        }
+
+        .ui-btn-primary {
+            background: linear-gradient(135deg, #5edcff, #5d75ff);
+            color: #050816;
+            border: none;
+            font-weight: 700;
+            box-shadow: inset 0 1px rgba(255, 255, 255, 0.4), 0 12px 30px rgba(94, 220, 255, 0.35);
+        }
+
+        .ui-btn-primary:hover:not(:disabled) {
+            box-shadow: 0 18px 40px rgba(94, 220, 255, 0.5);
+            filter: brightness(1.08);
+        }
+
+        .ui-input {
+            background: rgba(5, 8, 22, 0.65);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            color: #e2e8f0;
+            backdrop-filter: blur(12px);
+            transition: all 0.25s ease;
+            outline: none;
+        }
+
+        .ui-input:focus {
+            border-color: #5edcff;
+            box-shadow: 0 0 15px rgba(94, 220, 255, 0.3);
+            background: rgba(5, 8, 22, 0.85);
+        }
+
+        input[type=range] {
+            -webkit-appearance: none;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+            height: 6px;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 18px;
+            width: 18px;
+            border-radius: 50%;
+            background: #5edcff;
+            cursor: pointer;
+            box-shadow: 0 0 10px rgba(94, 220, 255, 0.6);
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            border-radius: inherit;
+        }
+        
+        .remove-btn {
+            background: rgba(255, 59, 48, 0.2);
+            color: #ff6b6b;
+            border: 1px solid rgba(255, 59, 48, 0.3);
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+        }
+
+        .remove-btn:hover {
+            background: rgba(255, 59, 48, 0.6);
+            color: white;
+            box-shadow: 0 0 10px rgba(255, 59, 48, 0.4);
+        }
+
+        /* Checkbox styling */
+        .checkbox-container {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: #cbd5e1;
+            font-size: 0.75rem;
+            cursor: pointer;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+        
+        input[type="checkbox"] {
+            accent-color: #5edcff;
+            width: 14px;
+            height: 14px;
+        }
+
+        /* Tooltip and Toasts */
+        #tooltip {
+            position: fixed;
+            background: rgba(5, 8, 22, 0.9);
+            color: #5edcff;
+            padding: 4px 10px;
+            border-radius: 8px;
+            font-size: 12px;
+            font-weight: 700;
+            font-family: monospace;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.15s;
+            z-index: 100;
+            border: 1px solid rgba(94, 220, 255, 0.3);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.5), 0 0 15px rgba(94, 220, 255, 0.2);
+            backdrop-filter: blur(4px);
+        }
+
+        .toast-container {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            z-index: 1000;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .toast {
+            background: rgba(5, 8, 22, 0.85);
+            color: white;
+            padding: 12px 20px;
+            border-radius: 12px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(94, 220, 255, 0.3);
+            box-shadow: 0 10px 25px rgba(0,0,0,0.4), 0 0 15px rgba(94, 220, 255, 0.15);
+            transform: translateX(120%);
+            transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+            font-size: 0.85rem;
+            font-weight: 600;
+        }
+
+        .toast.show {
+            transform: translateX(0);
+        }
+    </style>
+</head>
+<body class="p-3 sm:p-5 gap-4">
+
+    <div class="background">
+        <div class="orb one"></div>
+        <div class="orb two"></div>
+        <div class="orb three"></div>
+    </div>
+    <div class="mouse-glow"></div>
+
+    <!-- Header Navigation Bar -->
+    <header class="z-50 w-full flex-shrink-0">
+        <nav class="glass rounded-2xl px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-cyan-400 to-purple-600 flex items-center justify-center font-black text-slate-900 text-xl shadow-lg shadow-cyan-500/30">
+                    <i class="fa-solid fa-rotate"></i>
+                </div>
+                <div>
+                    <h1 class="font-extrabold text-lg sm:text-xl tracking-tight">Geometry<span class="text-cyan-400">.Solver</span></h1>
+                    <span class="text-[10px] text-cyan-200/80 font-medium tracking-wide uppercase">2D Coordinate Rotation</span>
+                </div>
+            </div>
+
+            <!-- Canvas Interaction Mode Tools -->
+            <div class="flex items-center bg-black/40 p-1 rounded-2xl border border-white/10 gap-1">
+                <button id="toolSelectBtn" class="tool-btn active px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all" title="Select & Drag Points">
+                    <i class="fa-solid fa-arrow-pointer text-cyan-300"></i>
+                    <span class="hidden sm:inline">Select</span>
+                </button>
+                <button id="toolAddBtn" class="tool-btn px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all text-slate-300 hover:text-white" title="Click Canvas to Add Point">
+                    <i class="fa-solid fa-circle-plus text-purple-300"></i>
+                    <span class="hidden sm:inline">Add Point</span>
+                </button>
+                <button id="toolPanBtn" class="tool-btn px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all text-slate-300 hover:text-white" title="Pan / Drag Canvas View">
+                    <i class="fa-solid fa-hand text-yellow-300"></i>
+                    <span class="hidden sm:inline">Pan View</span>
+                </button>
+            </div>
+
+            <!-- Global Canvas Controls -->
+            <div class="flex items-center gap-3 glass-inner px-3 py-1.5 rounded-xl border border-white/10">
+                <div class="flex items-center gap-2">
+                    <span class="text-[11px] font-bold text-cyan-300 uppercase">Scale:</span>
+                    <input type="range" id="scaleSlider" min="10" max="100" value="30" class="w-16 sm:w-20">
+                </div>
+                <div class="h-4 w-px bg-white/20"></div>
+                <div class="flex items-center gap-2">
+                    <span class="text-[11px] font-bold text-purple-300 uppercase">Grid:</span>
+                    <input type="range" id="gridSizeSlider" min="5" max="50" value="20" class="w-14 sm:w-16">
+                    <span id="gridSizeVal" class="text-[11px] font-bold w-4 text-right">20</span>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2">
+                <button id="snapToGridBtn" class="ui-btn px-3 py-1.5 rounded-xl text-xs flex items-center gap-1.5" title="Toggle Snap to Grid">
+                    <i class="fa-solid fa-magnet text-cyan-300"></i>
+                    <span id="snapIndicator">Snap: On</span>
+                </button>
+                <button id="resetViewBtn" class="ui-btn px-3 py-1.5 rounded-xl text-xs flex items-center gap-1.5" title="Reset View Center">
+                    <i class="fa-solid fa-crosshairs text-purple-300"></i>
+                    <span>Recenter</span>
+                </button>
+            </div>
+        </nav>
+    </header>
+
+    <main class="flex-1 flex flex-col lg:flex-row gap-4 min-h-0 w-full relative z-10 overflow-hidden">
+        
+        <!-- Left Sidebar: Controls -->
+        <aside class="w-full lg:w-80 flex-shrink-0 glass rounded-3xl p-4 flex flex-col gap-3 overflow-y-auto max-h-full">
+            
+            <!-- Rotation Parameters -->
+            <div class="glass-inner rounded-2xl p-3 border border-white/10">
+                <label class="text-[11px] font-bold text-purple-400 uppercase tracking-widest block mb-2 border-b border-white/10 pb-1.5">
+                    <i class="fa-solid fa-compass mr-1"></i> Origin & Angle
+                </label>
+                
+                <div class="grid grid-cols-2 gap-2 mb-2">
+                    <div>
+                        <span class="text-[10px] text-cyan-300 font-bold uppercase block mb-1">Center X</span>
+                        <input type="number" id="centerX" value="0" step="0.5" class="w-full ui-input rounded-lg px-2 py-1.5 text-xs font-mono">
+                    </div>
+                    <div>
+                        <span class="text-[10px] text-cyan-300 font-bold uppercase block mb-1">Center Y</span>
+                        <input type="number" id="centerY" value="0" step="0.5" class="w-full ui-input rounded-lg px-2 py-1.5 text-xs font-mono">
+                    </div>
+                </div>
+                
+                <div class="mb-2">
+                    <span class="text-[10px] text-cyan-300 font-bold uppercase block mb-1">Rotation Angle (°)</span>
+                    <div class="flex gap-1.5 mb-1.5">
+                        <input type="number" id="angle" value="90" class="flex-1 ui-input rounded-lg px-2 py-1.5 text-xs font-mono">
+                        <button class="ui-btn px-2 py-1 rounded-lg text-xs" onclick="adjustAngle(90)">+90</button>
+                        <button class="ui-btn px-2 py-1 rounded-lg text-xs" onclick="adjustAngle(-90)">-90</button>
+                    </div>
+                    <div class="flex gap-1">
+                        <button class="ui-btn flex-1 py-1 rounded-md text-[10px]" onclick="setAngle(45)">45°</button>
+                        <button class="ui-btn flex-1 py-1 rounded-md text-[10px]" onclick="setAngle(90)">90°</button>
+                        <button class="ui-btn flex-1 py-1 rounded-md text-[10px]" onclick="setAngle(180)">180°</button>
+                        <button class="ui-btn flex-1 py-1 rounded-md text-[10px]" onclick="setAngle(270)">270°</button>
+                    </div>
+                </div>
+                
+                <label class="checkbox-container mt-2">
+                    <input type="checkbox" id="clockwise" checked>
+                    Clockwise Rotation
+                </label>
+            </div>
+
+            <!-- Points Management -->
+            <div class="glass-inner rounded-2xl p-3 border border-white/10 flex-1 flex flex-col min-h-[160px]">
+                <div class="flex justify-between items-center border-b border-white/10 pb-1.5 mb-2">
+                    <label class="text-[11px] font-bold text-purple-400 uppercase tracking-widest">
+                        <i class="fa-solid fa-draw-polygon mr-1"></i> Points
+                    </label>
+                    <button id="clearPointsBtn" class="text-[10px] text-slate-400 hover:text-red-400 font-bold transition-colors uppercase">
+                        Clear All
+                    </button>
+                </div>
+                
+                <div class="flex gap-2 mb-2">
+                    <input type="number" id="newPointX" placeholder="X" class="w-1/3 ui-input rounded-lg p-1.5 text-xs font-mono text-center">
+                    <input type="number" id="newPointY" placeholder="Y" class="w-1/3 ui-input rounded-lg p-1.5 text-xs font-mono text-center">
+                    <button id="addPointBtn" class="ui-btn flex-1 rounded-lg text-xs border-cyan-500/30 text-cyan-300 hover:text-cyan-100">
+                        <i class="fa-solid fa-plus"></i> Add
+                    </button>
+                </div>
+                
+                <div class="flex-1 overflow-y-auto pr-1 flex flex-col gap-1.5 min-h-[60px]" id="pointList">
+                    <!-- Points injected here -->
+                </div>
+                
+                <div class="mt-2 pt-2 border-t border-white/10">
+                    <label class="checkbox-container">
+                        <input type="checkbox" id="connectPoints" checked>
+                        Connect as Polygon
+                    </label>
+                </div>
+            </div>
+            
+            <!-- Results Area -->
+            <div class="glass-inner rounded-2xl p-3 border border-white/10">
+                <label class="text-[11px] font-bold text-cyan-400 uppercase tracking-widest block mb-1.5">
+                    <i class="fa-solid fa-calculator mr-1"></i> Data Output
+                </label>
+                <div id="resultBox" class="bg-[#050816]/80 p-2.5 rounded-xl border border-white/5 font-mono text-[11px] text-cyan-100/90 h-20 overflow-y-auto mb-2 whitespace-pre-wrap shadow-inner">
+                    No points to rotate.
+                </div>
+                <button id="copyResultsBtn" class="w-full ui-btn ui-btn-primary py-2 rounded-xl text-xs flex items-center justify-center gap-2">
+                    <i class="fa-regular fa-copy"></i> Copy Coordinates
+                </button>
+            </div>
+            
+        </aside>
+
+        <!-- Right Content: Canvas Container -->
+        <section id="canvasContainer" class="flex-1 glass rounded-3xl relative h-full w-full min-h-[300px] flex flex-col overflow-hidden shadow-2xl">
+            <canvas id="graphCanvas"></canvas>
+            
+            <!-- Legend Overlay -->
+            <div class="absolute bottom-4 left-4 glass-inner p-2.5 rounded-2xl border border-white/10 flex flex-col gap-1.5 backdrop-blur-md pointer-events-none">
+                <div class="flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-purple-200">
+                    <div class="w-2.5 h-2.5 rounded-full bg-[#a329ff] shadow-[0_0_8px_#a329ff]"></div> Original
+                </div>
+                <div class="flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-cyan-300">
+                    <div class="w-2.5 h-2.5 rounded-full bg-[#5edcff] shadow-[0_0_8px_#5edcff]"></div> Rotated
+                </div>
+                <div class="flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-yellow-300">
+                    <div class="w-2.5 h-2.5 rounded-full border-2 border-[#facc15] shadow-[0_0_8px_rgba(250,204,21,0.5)]"></div> Center
+                </div>
+            </div>
+
+            <!-- Active Tool Badge -->
+            <div id="toolBadge" class="absolute top-4 right-4 glass-inner px-3 py-1 rounded-full border border-cyan-400/30 text-[10px] font-bold text-cyan-300 uppercase tracking-widest backdrop-blur-md shadow-lg flex items-center gap-1.5">
+                <i class="fa-solid fa-arrow-pointer"></i> Select / Move Mode
+            </div>
+        </section>
+
+    </main>
+
+    <div id="tooltip"></div>
+    <div class="toast-container" id="toastContainer"></div>
+
+    <script>
+        // Mouse Glow Effect
+        const mouseGlow = document.querySelector('.mouse-glow');
+        window.addEventListener('mousemove', (e) => {
+            mouseGlow.style.left = e.clientX + 'px';
+            mouseGlow.style.top = e.clientY + 'px';
+        });
+
+        /* State */
+        let state = {
+            points: [], 
+            rotatedPoints: [],
+            center: { x: 0, y: 0 },
+            angle: 90,
+            clockwise: true,
+            gridRange: 20,
+            scale: 30,
+            offsetX: 0,
+            offsetY: 0,
+            connectPoints: true,
+            snapToGrid: true,
+            activeTool: 'select',
+            isDragging: false,
+            dragStart: { x: 0, y: 0 },
+            hoveredPoint: null,
+            draggedPoint: null,
+            pointIdCounter: 0,
+            spacePan: false,
+            initializedView: false
+        };
+
+        // Theme Colors
+        const THEME = {
+            originalFill: 'rgba(163, 41, 255, 0.25)',
+            originalStroke: '#a329ff',
+            rotatedFill: 'rgba(94, 220, 255, 0.25)',
+            rotatedStroke: '#5edcff',
+            center: '#facc15',
+            grid: 'rgba(255, 255, 255, 0.04)',
+            axes: 'rgba(94, 220, 255, 0.3)',
+            labels: 'rgba(148, 163, 184, 0.8)',
+            arrow: 'rgba(255, 255, 255, 0.35)'
+        };
+
+        const canvas = document.getElementById('graphCanvas');
+        const canvasContainer = document.getElementById('canvasContainer');
+        const ctx = canvas.getContext('2d');
+        const pointListEl = document.getElementById('pointList');
+        const resultBoxEl = document.getElementById('resultBox');
+        const tooltip = document.getElementById('tooltip');
+        
+        const gridSizeSlider = document.getElementById('gridSizeSlider');
+        const scaleSlider = document.getElementById('scaleSlider');
+        const centerXInput = document.getElementById('centerX');
+        const centerYInput = document.getElementById('centerY');
+        const angleInput = document.getElementById('angle');
+        const clockwiseCheck = document.getElementById('clockwise');
+        const connectPointsCheck = document.getElementById('connectPoints');
+        const newPointX = document.getElementById('newPointX');
+        const newPointY = document.getElementById('newPointY');
+
+        function resizeCanvas() {
+            const width = canvasContainer.clientWidth;
+            const height = canvasContainer.clientHeight;
+            
+            if (canvas.width !== width || canvas.height !== height) {
+                canvas.width = width;
+                canvas.height = height;
+                
+                if (!state.initializedView) {
+                    state.offsetX = width / 2;
+                    state.offsetY = height / 2;
+                    state.initializedView = true;
+                }
+                draw();
+            }
+        }
+
+        // Automatic ResizeObserver guarantees no aspect ratio distortion or squishing
+        const resizeObserver = new ResizeObserver(() => {
+            resizeCanvas();
+        });
+        resizeObserver.observe(canvasContainer);
+
+        // Mathematical Functions
+        function rotatePoint(px, py, cx, cy, angleDeg, clockwise) {
+            let rad = angleDeg * (Math.PI / 180);
+            if (clockwise) rad = -rad;
+
+            const tx = px - cx;
+            const ty = py - cy;
+            const rx = tx * Math.cos(rad) - ty * Math.sin(rad);
+            const ry = tx * Math.sin(rad) + ty * Math.cos(rad);
+
+            return {
+                x: Math.round((rx + cx) * 1000) / 1000,
+                y: Math.round((ry + cy) * 1000) / 1000
+            };
+        }
+
+        function calculateRotations() {
+            state.rotatedPoints = state.points.map(p => {
+                const rotated = rotatePoint(
+                    p.x, p.y, 
+                    state.center.x, state.center.y, 
+                    state.angle, 
+                    state.clockwise
+                );
+                return { x: rotated.x, y: rotated.y, id: p.id + '_r' };
+            });
+            updateResults();
+            draw();
+        }
+
+        function mathToCanvas(mx, my) {
+            return {
+                x: state.offsetX + (mx * state.scale),
+                y: state.offsetY - (my * state.scale)
+            };
+        }
+
+        function canvasToMath(cx, cy) {
+            return {
+                x: (cx - state.offsetX) / state.scale,
+                y: -(cy - state.offsetY) / state.scale
+            };
+        }
+        
+        function snapValue(val) {
+            if (!state.snapToGrid) return val;
+            return Math.round(val * 2) / 2;
+        }
+
+        function drawGrid() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            ctx.beginPath();
+            ctx.strokeStyle = THEME.grid;
+            ctx.lineWidth = 1;
+
+            const startMath = canvasToMath(0, canvas.height);
+            const endMath = canvasToMath(canvas.width, 0);
+            
+            const startX = Math.floor(startMath.x);
+            const endX = Math.ceil(endMath.x);
+            const startY = Math.floor(startMath.y);
+            const endY = Math.ceil(endMath.y);
+
+            const limit = state.gridRange * 2;
+            const minX = Math.max(startX, -limit);
+            const maxX = Math.min(endX, limit);
+            const minY = Math.max(startY, -limit);
+            const maxY = Math.min(endY, limit);
+
+            for (let i = minX; i <= maxX; i++) {
+                const cvs = mathToCanvas(i, 0);
+                ctx.moveTo(cvs.x, 0);
+                ctx.lineTo(cvs.x, canvas.height);
+            }
+            for (let i = minY; i <= maxY; i++) {
+                const cvs = mathToCanvas(0, i);
+                ctx.moveTo(0, cvs.y);
+                ctx.lineTo(canvas.width, cvs.y);
+            }
+            ctx.stroke();
+
+            // Draw Axes
+            ctx.beginPath();
+            ctx.strokeStyle = THEME.axes;
+            ctx.lineWidth = 1.5;
+            
+            const y0 = mathToCanvas(0, 0).y;
+            ctx.moveTo(0, y0);
+            ctx.lineTo(canvas.width, y0);
+            
+            const x0 = mathToCanvas(0, 0).x;
+            ctx.moveTo(x0, 0);
+            ctx.lineTo(x0, canvas.height);
+            ctx.stroke();
+
+            // Labels
+            ctx.fillStyle = THEME.labels;
+            ctx.font = '10px "Inter", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'top';
+            
+            for (let i = minX; i <= maxX; i += 2) {
+                if (i !== 0) {
+                    const cvs = mathToCanvas(i, 0);
+                    ctx.fillText(i.toString(), cvs.x, y0 + 5);
+                }
+            }
+            
+            ctx.textAlign = 'right';
+            ctx.textBaseline = 'middle';
+            for (let i = minY; i <= maxY; i += 2) {
+                if (i !== 0) {
+                    const cvs = mathToCanvas(0, i);
+                    ctx.fillText(i.toString(), x0 - 5, cvs.y);
+                }
+            }
+            
+            ctx.textAlign = 'right';
+            ctx.textBaseline = 'top';
+            ctx.fillText('0', x0 - 5, y0 + 5);
+        }
+
+        function drawPolygon(points, fill, stroke) {
+            if (points.length < 2) return;
+            ctx.beginPath();
+            const start = mathToCanvas(points[0].x, points[0].y);
+            ctx.moveTo(start.x, start.y);
+
+            for (let i = 1; i < points.length; i++) {
+                const p = mathToCanvas(points[i].x, points[i].y);
+                ctx.lineTo(p.x, p.y);
+            }
+
+            if (points.length > 2) {
+                ctx.closePath();
+                ctx.fillStyle = fill;
+                ctx.fill();
+            }
+
+            ctx.strokeStyle = stroke;
+            ctx.lineWidth = 2;
+            ctx.stroke();
+        }
+
+        function drawRotationArc(p, rp, center) {
+            const centerCvs = mathToCanvas(center.x, center.y);
+            const pCvs = mathToCanvas(p.x, p.y);
+            const rpCvs = mathToCanvas(rp.x, rp.y);
+
+            const dx = p.x - center.x;
+            const dy = p.y - center.y;
+            const mathRadius = Math.sqrt(dx * dx + dy * dy);
+            if (mathRadius < 0.001) return;
+
+            const canvasRadius = mathRadius * state.scale;
+            const startAngle = Math.atan2(pCvs.y - centerCvs.y, pCvs.x - centerCvs.x);
+            const endAngle = Math.atan2(rpCvs.y - centerCvs.y, rpCvs.x - centerCvs.x);
+
+            const canvasCounterClockwise = !state.clockwise;
+
+            ctx.beginPath();
+            ctx.strokeStyle = THEME.arrow;
+            ctx.lineWidth = 1.5;
+            ctx.setLineDash([4, 4]);
+            ctx.arc(centerCvs.x, centerCvs.y, canvasRadius, startAngle, endAngle, canvasCounterClockwise);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            // Draw Arrowhead
+            const headLen = 7;
+            const tangentAngle = endAngle + (canvasCounterClockwise ? -Math.PI / 2 : Math.PI / 2);
+            const tipX = centerCvs.x + canvasRadius * Math.cos(endAngle);
+            const tipY = centerCvs.y + canvasRadius * Math.sin(endAngle);
+
+            ctx.beginPath();
+            ctx.fillStyle = THEME.arrow;
+            ctx.moveTo(tipX, tipY);
+            ctx.lineTo(
+                tipX - headLen * Math.cos(tangentAngle - Math.PI / 6),
+                tipY - headLen * Math.sin(tangentAngle - Math.PI / 6)
+            );
+            ctx.lineTo(
+                tipX - headLen * Math.cos(tangentAngle + Math.PI / 6),
+                tipY - headLen * Math.sin(tangentAngle + Math.PI / 6)
+            );
+            ctx.closePath();
+            ctx.fill();
+        }
+
+        function draw() {
+            drawGrid();
+
+            if (state.connectPoints && state.points.length > 1) {
+                drawPolygon(state.points, THEME.originalFill, THEME.originalStroke);
+                if (state.rotatedPoints.length === state.points.length) {
+                    drawPolygon(state.rotatedPoints, THEME.rotatedFill, THEME.rotatedStroke);
+                }
+            }
+
+            const centerCvs = mathToCanvas(state.center.x, state.center.y);
+            
+            if (state.points.length > 0) {
+                ctx.beginPath();
+                ctx.strokeStyle = 'rgba(250, 204, 21, 0.15)';
+                ctx.lineWidth = 1;
+                ctx.setLineDash([2, 4]);
+                state.points.forEach(p => {
+                    const pCvs = mathToCanvas(p.x, p.y);
+                    ctx.moveTo(centerCvs.x, centerCvs.y);
+                    ctx.lineTo(pCvs.x, pCvs.y);
+                });
+                ctx.stroke();
+                ctx.setLineDash([]);
+            }
+
+            if (state.rotatedPoints.length === state.points.length) {
+                for (let i = 0; i < state.points.length; i++) {
+                    drawRotationArc(state.points[i], state.rotatedPoints[i], state.center);
+                }
+            }
+
+            // Center Point Marker
+            ctx.beginPath();
+            ctx.arc(centerCvs.x, centerCvs.y, 5, 0, Math.PI * 2);
+            ctx.fillStyle = THEME.center;
+            ctx.fill();
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = '#050816';
+            ctx.stroke();
+            
+            ctx.beginPath();
+            ctx.moveTo(centerCvs.x - 10, centerCvs.y);
+            ctx.lineTo(centerCvs.x + 10, centerCvs.y);
+            ctx.moveTo(centerCvs.x, centerCvs.y - 10);
+            ctx.lineTo(centerCvs.x, centerCvs.y + 10);
+            ctx.strokeStyle = 'rgba(250,204,21,0.5)';
+            ctx.lineWidth = 1;
+            ctx.stroke();
+
+            // Original Points
+            state.points.forEach((p, index) => {
+                const cvs = mathToCanvas(p.x, p.y);
+                const isHovered = state.hoveredPoint === p.id;
+                
+                ctx.beginPath();
+                ctx.arc(cvs.x, cvs.y, isHovered ? 7 : 5, 0, Math.PI * 2);
+                ctx.fillStyle = THEME.originalStroke;
+                ctx.fill();
+                ctx.strokeStyle = '#fff';
+                ctx.lineWidth = isHovered ? 2 : 1.5;
+                ctx.stroke();
+                
+                if (isHovered) {
+                    ctx.shadowColor = THEME.originalStroke;
+                    ctx.shadowBlur = 10;
+                    ctx.fill();
+                    ctx.shadowBlur = 0;
+                }
+                
+                ctx.fillStyle = '#e2e8f0';
+                ctx.font = 'bold 11px "Inter", sans-serif';
+                ctx.textAlign = 'left';
+                ctx.textBaseline = 'bottom';
+                ctx.fillText(String.fromCharCode(65 + index), cvs.x + 8, cvs.y - 8);
+            });
+
+            // Rotated Points
+            state.rotatedPoints.forEach((p, index) => {
+                const cvs = mathToCanvas(p.x, p.y);
+                ctx.beginPath();
+                ctx.arc(cvs.x, cvs.y, 5, 0, Math.PI * 2);
+                ctx.fillStyle = THEME.rotatedStroke;
+                ctx.fill();
+                ctx.strokeStyle = '#fff';
+                ctx.lineWidth = 1.5;
+                ctx.stroke();
+                
+                ctx.fillStyle = '#e2e8f0';
+                ctx.font = 'bold 11px "Inter", sans-serif';
+                ctx.textAlign = 'left';
+                ctx.textBaseline = 'bottom';
+                ctx.fillText(String.fromCharCode(65 + index) + "'", cvs.x + 8, cvs.y - 8);
+            });
+            
+            // Center Hover
+            if (state.hoveredPoint === 'center') {
+                ctx.beginPath();
+                ctx.arc(centerCvs.x, centerCvs.y, 9, 0, Math.PI * 2);
+                ctx.strokeStyle = 'rgba(250, 204, 21, 0.8)';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+            }
+        }
+
+        function updatePointsList() {
+            pointListEl.innerHTML = '';
+            if (state.points.length === 0) {
+                pointListEl.innerHTML = '<div class="text-slate-500 text-xs text-center p-4">No points added. Click the graph.</div>';
+                return;
+            }
+
+            state.points.forEach((p, index) => {
+                const letter = String.fromCharCode(65 + index);
+                const el = document.createElement('div');
+                el.className = 'glass p-2 rounded-xl flex items-center justify-between border border-white/10 hover:border-cyan-400/50 transition-colors shadow-sm gap-2';
+                el.innerHTML = `
+                    <div class="flex items-center gap-2 flex-1 min-w-0">
+                        <div class="w-6 h-6 rounded-lg bg-gradient-to-br from-purple-500 to-indigo-600 flex items-center justify-center font-bold text-xs text-white shadow shrink-0">${letter}</div>
+                        <div class="flex items-center gap-1.5 flex-1 min-w-0">
+                            <span class="text-[10px] text-slate-400 font-bold">X:</span>
+                            <input type="number" step="0.5" value="${p.x}" data-id="${p.id}" data-axis="x" class="point-coord-input w-full min-w-0 ui-input rounded px-1.5 py-0.5 text-xs font-mono text-center">
+                            <span class="text-[10px] text-slate-400 font-bold ml-1">Y:</span>
+                            <input type="number" step="0.5" value="${p.y}" data-id="${p.id}" data-axis="y" class="point-coord-input w-full min-w-0 ui-input rounded px-1.5 py-0.5 text-xs font-mono text-center">
+                        </div>
+                    </div>
+                    <button class="remove-btn shrink-0" onclick="removePoint('${p.id}')" title="Remove point"><i class="fa-solid fa-xmark text-xs"></i></button>
+                `;
+                
+                el.addEventListener('mouseenter', () => { state.hoveredPoint = p.id; draw(); });
+                el.addEventListener('mouseleave', () => { state.hoveredPoint = null; draw(); });
+                
+                pointListEl.appendChild(el);
+            });
+
+            document.querySelectorAll('.point-coord-input').forEach(input => {
+                input.addEventListener('input', (e) => {
+                    const id = e.target.getAttribute('data-id');
+                    const axis = e.target.getAttribute('data-axis');
+                    const val = parseFloat(e.target.value);
+                    const pt = state.points.find(p => p.id === id);
+                    if (pt && !isNaN(val)) {
+                        pt[axis] = val;
+                        calculateRotations();
+                    }
+                });
+            });
+        }
+
+        function updateResults() {
+            if (state.points.length === 0) {
+                resultBoxEl.textContent = "No points to rotate.";
+                return;
+            }
+
+            let text = `[ CONFIG ]\nAngle: ${state.angle}° ${state.clockwise ? 'CW' : 'CCW'}\nOrigin: (${state.center.x}, ${state.center.y})\n\n[ COORDINATES ]\n`;
+            
+            state.points.forEach((p, i) => {
+                const rp = state.rotatedPoints[i];
+                const letter = String.fromCharCode(65 + i);
+                text += `${letter}(${p.x}, ${p.y}) → ${letter}'(${rp.x}, ${rp.y})\n`;
+            });
+            
+            resultBoxEl.textContent = text;
+        }
+
+        function updateInputsFromState() {
+            centerXInput.value = state.center.x;
+            centerYInput.value = state.center.y;
+            angleInput.value = state.angle;
+            clockwiseCheck.checked = state.clockwise;
+            gridSizeSlider.value = state.gridRange;
+            document.getElementById('gridSizeVal').textContent = state.gridRange;
+            scaleSlider.value = state.scale;
+            connectPointsCheck.checked = state.connectPoints;
+            const ind = document.getElementById('snapIndicator');
+            ind.textContent = state.snapToGrid ? "Snap: On" : "Snap: Off";
+        }
+
+        function addPoint(x, y) {
+            state.points.push({ x, y, id: 'p_' + state.pointIdCounter++ });
+            updatePointsList();
+            calculateRotations();
+        }
+
+        function removePoint(id) {
+            state.points = state.points.filter(p => p.id !== id);
+            updatePointsList();
+            calculateRotations();
+        }
+        window.removePoint = removePoint;
+
+        function adjustAngle(delta) {
+            let newAngle = (parseFloat(angleInput.value) || 0) + delta;
+            if (newAngle < 0) newAngle += 360;
+            if (newAngle >= 360) newAngle %= 360;
+            angleInput.value = newAngle;
+            state.angle = newAngle;
+            calculateRotations();
+        }
+        window.adjustAngle = adjustAngle;
+
+        function setAngle(val) {
+            angleInput.value = val;
+            state.angle = val;
+            calculateRotations();
+        }
+        window.setAngle = setAngle;
+
+        function showToast(message) {
+            const toast = document.createElement('div');
+            toast.className = 'toast flex items-center gap-2';
+            toast.innerHTML = `<i class="fa-solid fa-circle-info text-cyan-400"></i> ${message}`;
+            document.getElementById('toastContainer').appendChild(toast);
+            
+            setTimeout(() => toast.classList.add('show'), 10);
+            setTimeout(() => {
+                toast.classList.remove('show');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        // Input Tool Controls
+        const toolSelectBtn = document.getElementById('toolSelectBtn');
+        const toolAddBtn = document.getElementById('toolAddBtn');
+        const toolPanBtn = document.getElementById('toolPanBtn');
+        const toolBadge = document.getElementById('toolBadge');
+
+        function setActiveTool(tool) {
+            state.activeTool = tool;
+            [toolSelectBtn, toolAddBtn, toolPanBtn].forEach(b => b.classList.remove('bg-cyan-500/30', 'border-cyan-400', 'text-white'));
+            
+            if (tool === 'select') {
+                toolSelectBtn.classList.add('bg-cyan-500/30', 'border-cyan-400', 'text-white');
+                toolBadge.innerHTML = '<i class="fa-solid fa-arrow-pointer"></i> Select / Move Mode';
+                canvas.style.cursor = 'default';
+            } else if (tool === 'add') {
+                toolAddBtn.classList.add('bg-cyan-500/30', 'border-cyan-400', 'text-white');
+                toolBadge.innerHTML = '<i class="fa-solid fa-circle-plus"></i> Add Point Mode';
+                canvas.style.cursor = 'crosshair';
+            } else if (tool === 'pan') {
+                toolPanBtn.classList.add('bg-cyan-500/30', 'border-cyan-400', 'text-white');
+                toolBadge.innerHTML = '<i class="fa-solid fa-hand"></i> Pan Canvas Mode';
+                canvas.style.cursor = 'grab';
+            }
+        }
+
+        toolSelectBtn.addEventListener('click', () => setActiveTool('select'));
+        toolAddBtn.addEventListener('click', () => setActiveTool('add'));
+        toolPanBtn.addEventListener('click', () => setActiveTool('pan'));
+
+        document.getElementById('addPointBtn').addEventListener('click', () => {
+            const x = parseFloat(newPointX.value);
+            const y = parseFloat(newPointY.value);
+            if (!isNaN(x) && !isNaN(y)) {
+                addPoint(x, y);
+                newPointX.value = '';
+                newPointY.value = '';
+                newPointX.focus();
+            } else showToast("Please enter valid X and Y coordinates.");
+        });
+
+        document.getElementById('clearPointsBtn').addEventListener('click', () => {
+            state.points = [];
+            state.pointIdCounter = 0;
+            updatePointsList();
+            calculateRotations();
+            showToast("Points cleared.");
+        });
+
+        centerXInput.addEventListener('input', (e) => {
+            const val = parseFloat(e.target.value);
+            if (!isNaN(val)) { state.center.x = val; calculateRotations(); }
+        });
+        centerYInput.addEventListener('input', (e) => {
+            const val = parseFloat(e.target.value);
+            if (!isNaN(val)) { state.center.y = val; calculateRotations(); }
+        });
+        angleInput.addEventListener('input', (e) => {
+            const val = parseFloat(e.target.value);
+            if (!isNaN(val)) { state.angle = val; calculateRotations(); }
+        });
+        clockwiseCheck.addEventListener('change', (e) => {
+            state.clockwise = e.target.checked;
+            calculateRotations();
+        });
+        connectPointsCheck.addEventListener('change', (e) => {
+            state.connectPoints = e.target.checked;
+            draw();
+        });
+        gridSizeSlider.addEventListener('input', (e) => {
+            state.gridRange = parseInt(e.target.value);
+            document.getElementById('gridSizeVal').textContent = state.gridRange;
+            draw();
+        });
+        scaleSlider.addEventListener('input', (e) => {
+            state.scale = parseInt(e.target.value);
+            draw();
+        });
+        
+        document.getElementById('snapToGridBtn').addEventListener('click', () => {
+            state.snapToGrid = !state.snapToGrid;
+            const ind = document.getElementById('snapIndicator');
+            ind.textContent = state.snapToGrid ? "Snap: On" : "Snap: Off";
+            ind.className = state.snapToGrid ? "" : "text-slate-400";
+            showToast(`Grid Snapping ${state.snapToGrid ? 'Activated' : 'Deactivated'}`);
+        });
+
+        document.getElementById('resetViewBtn').addEventListener('click', () => {
+            state.offsetX = canvas.width / 2;
+            state.offsetY = canvas.height / 2;
+            state.scale = 30;
+            scaleSlider.value = 30;
+            draw();
+            showToast("Canvas view recentered.");
+        });
+        
+        document.getElementById('copyResultsBtn').addEventListener('click', async () => {
+            if (state.points.length === 0) {
+                showToast("Nothing to copy.");
+                return;
+            }
+            try {
+                const text = resultBoxEl.textContent;
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    await navigator.clipboard.writeText(text);
+                } else {
+                    const textArea = document.createElement("textarea");
+                    textArea.value = text;
+                    document.body.appendChild(textArea);
+                    textArea.select();
+                    document.execCommand('copy');
+                    document.body.removeChild(textArea);
+                }
+                showToast("Coordinates copied to clipboard!");
+            } catch (err) {
+                showToast("Copy failed.");
+            }
+        });
+
+        function getPos(e) {
+            const rect = canvas.getBoundingClientRect();
+            if (e.touches && e.touches.length > 0) {
+                return { x: e.touches[0].clientX - rect.left, y: e.touches[0].clientY - rect.top };
+            }
+            return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+        }
+
+        function checkHover(cx, cy) {
+            const threshold = 10;
+            const centerCvs = mathToCanvas(state.center.x, state.center.y);
+            if (Math.abs(cx - centerCvs.x) < threshold && Math.abs(cy - centerCvs.y) < threshold) {
+                return 'center';
+            }
+            for (let i = state.points.length - 1; i >= 0; i--) {
+                const p = state.points[i];
+                const pCvs = mathToCanvas(p.x, p.y);
+                if (Math.abs(cx - pCvs.x) < threshold && Math.abs(cy - pCvs.y) < threshold) {
+                    return p.id;
+                }
+            }
+            return null;
+        }
+
+        function handleDown(e) {
+            if (e.type === 'touchstart') e.preventDefault();
+            const pos = getPos(e);
+            const button = e.button !== undefined ? e.button : 0;
+            
+            if (button === 1 || (button === 0 && e.altKey) || state.activeTool === 'pan' || state.spacePan) {
+                state.isDragging = true;
+                state.dragStart = { x: pos.x - state.offsetX, y: pos.y - state.offsetY };
+                canvas.style.cursor = 'grabbing';
+                return;
+            }
+
+            if (button === 0) {
+                const hit = checkHover(pos.x, pos.y);
+                if (hit) {
+                    state.draggedPoint = hit;
+                    canvas.style.cursor = 'grabbing';
+                } else if (state.activeTool === 'add') {
+                    let mathPos = canvasToMath(pos.x, pos.y);
+                    if (state.snapToGrid) {
+                        mathPos.x = snapValue(mathPos.x);
+                        mathPos.y = snapValue(mathPos.y);
+                    } else {
+                        mathPos.x = Math.round(mathPos.x * 100) / 100;
+                        mathPos.y = Math.round(mathPos.y * 100) / 100;
+                    }
+                    addPoint(mathPos.x, mathPos.y);
+                }
+            }
+        }
+
+        function handleMove(e) {
+            if (e.type === 'touchmove') e.preventDefault();
+            const pos = getPos(e);
+            let mathPos = canvasToMath(pos.x, pos.y);
+            
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+            
+            tooltip.style.left = clientX + 15 + 'px';
+            tooltip.style.top = clientY + 15 + 'px';
+            
+            let displayX = mathPos.x.toFixed(2);
+            let displayY = mathPos.y.toFixed(2);
+            if (state.snapToGrid) {
+                displayX = snapValue(mathPos.x).toFixed(1);
+                displayY = snapValue(mathPos.y).toFixed(1);
+            }
+            tooltip.textContent = `[${displayX}, ${displayY}]`;
+            tooltip.style.opacity = 1;
+
+            if (state.isDragging) {
+                state.offsetX = pos.x - state.dragStart.x;
+                state.offsetY = pos.y - state.dragStart.y;
+                draw();
+                return;
+            }
+
+            if (state.draggedPoint) {
+                if (state.snapToGrid) {
+                    mathPos.x = snapValue(mathPos.x);
+                    mathPos.y = snapValue(mathPos.y);
+                }
+                
+                if (state.draggedPoint === 'center') {
+                    state.center.x = mathPos.x;
+                    state.center.y = mathPos.y;
+                    centerXInput.value = mathPos.x;
+                    centerYInput.value = mathPos.y;
+                } else {
+                    const point = state.points.find(p => p.id === state.draggedPoint);
+                    if (point) {
+                        point.x = mathPos.x;
+                        point.y = mathPos.y;
+                        const xIn = pointListEl.querySelector(`input[data-id="${point.id}"][data-axis="x"]`);
+                        const yIn = pointListEl.querySelector(`input[data-id="${point.id}"][data-axis="y"]`);
+                        if (xIn) xIn.value = point.x;
+                        if (yIn) yIn.value = point.y;
+                    }
+                }
+                calculateRotations();
+                return;
+            }
+
+            const hit = checkHover(pos.x, pos.y);
+            if (hit !== state.hoveredPoint) {
+                state.hoveredPoint = hit;
+                if (state.activeTool === 'pan') {
+                    canvas.style.cursor = 'grab';
+                } else if (state.activeTool === 'add') {
+                    canvas.style.cursor = 'crosshair';
+                } else {
+                    canvas.style.cursor = hit ? 'grab' : (e.altKey ? 'grab' : 'default');
+                }
+                draw();
+            }
+        }
+
+        function handleUp(e) {
+            if (state.isDragging) state.isDragging = false;
+            if (state.draggedPoint) {
+                state.draggedPoint = null;
+                calculateRotations();
+            }
+            if (state.activeTool === 'pan') {
+                canvas.style.cursor = 'grab';
+            } else if (state.activeTool === 'add') {
+                canvas.style.cursor = 'crosshair';
+            } else {
+                canvas.style.cursor = e.altKey ? 'grab' : 'default';
+            }
+        }
+        
+        function handleLeave() {
+            tooltip.style.opacity = 0;
+            state.isDragging = false;
+            state.draggedPoint = null;
+            state.hoveredPoint = null;
+            draw();
+        }
+
+        canvas.addEventListener('mousedown', handleDown);
+        canvas.addEventListener('mousemove', handleMove);
+        canvas.addEventListener('mouseup', handleUp);
+        canvas.addEventListener('mouseleave', handleLeave);
+        canvas.addEventListener('touchstart', handleDown, {passive: false});
+        canvas.addEventListener('touchmove', handleMove, {passive: false});
+        canvas.addEventListener('touchend', handleUp, {passive: false});
+        canvas.addEventListener('touchcancel', handleLeave);
+
+        canvas.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            const zoomAmount = e.deltaY > 0 ? -2 : 2;
+            let newScale = Math.max(5, Math.min(150, state.scale + zoomAmount));
+            if (newScale !== state.scale) {
+                state.scale = newScale;
+                scaleSlider.value = state.scale;
+                draw();
+            }
+        }, {passive: false});
+
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'Alt' && !state.draggedPoint) canvas.style.cursor = 'grab';
+            if (e.code === 'Space' && !e.repeat && document.activeElement.tagName !== 'INPUT') {
+                state.spacePan = true;
+                canvas.style.cursor = 'grab';
+            }
+        });
+        window.addEventListener('keyup', (e) => {
+            if (e.key === 'Alt' && !state.isDragging) canvas.style.cursor = 'default';
+            if (e.code === 'Space') {
+                state.spacePan = false;
+                if (state.activeTool === 'pan') canvas.style.cursor = 'grab';
+                else if (state.activeTool === 'add') canvas.style.cursor = 'crosshair';
+                else canvas.style.cursor = 'default';
+            }
+        });
+
+        function init() {
+            setActiveTool('select');
+            updateInputsFromState();
+            resizeCanvas();
+            
+            addPoint(2, 2);
+            addPoint(5, 2);
+            addPoint(3.5, 6);
+            
+            setTimeout(() => {
+                showToast("System loaded. Canvas auto-resizing active.");
+            }, 500);
+        }
+
+        window.onload = init;
+    </script>
+</body>
+</html>
