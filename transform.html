@@ -364,11 +364,22 @@
             <div class="glass-inner rounded-2xl p-3 border border-white/10 flex-1 flex flex-col min-h-[160px]">
                 <div class="flex justify-between items-center border-b border-white/10 pb-1.5 mb-2">
                     <label class="text-[11px] font-bold text-purple-400 uppercase tracking-widest">
-                        <i class="fa-solid fa-draw-polygon mr-1"></i> Points
+                        <i class="fa-solid fa-draw-polygon mr-1"></i> Points & Presets
                     </label>
                     <button id="clearPointsBtn" class="text-[10px] text-slate-400 hover:text-red-400 font-bold transition-colors uppercase">
                         Clear All
                     </button>
+                </div>
+
+                <!-- Presets selection dropdown -->
+                <div class="mb-2">
+                    <select id="presetSelect" class="w-full ui-select rounded-lg p-1.5 text-xs font-mono">
+                        <option value="">-- Load Shape Preset --</option>
+                        <option value="square">Square</option>
+                        <option value="triangle">Triangle</option>
+                        <option value="star">Star</option>
+                        <option value="house">House</option>
+                    </select>
                 </div>
                 
                 <div class="flex gap-2 mb-2">
@@ -383,10 +394,14 @@
                     <!-- Points injected here -->
                 </div>
                 
-                <div class="mt-2 pt-2 border-t border-white/10">
+                <div class="mt-2 pt-2 border-t border-white/10 flex flex-col gap-1.5">
                     <label class="checkbox-container">
                         <input type="checkbox" id="connectPoints" checked>
                         Connect as Polygon
+                    </label>
+                    <label class="checkbox-container">
+                        <input type="checkbox" id="showIntermediate" checked>
+                        Show Intermediate Ghost Steps
                     </label>
                 </div>
             </div>
@@ -442,15 +457,17 @@
         /* State */
         let state = {
             points: [], 
+            stepHistory: [], // Array of points after each transformation step
             finalPoints: [],
             transforms: [
-                { id: 't_init', type: 'rotate', params: { cx: 0, cy: 0, angle: 90, clockwise: false } }
+                { id: 't_init', type: 'reflect', params: { axis: 'line_y', value: -3, m: 1, b: 0 } }
             ],
             gridRange: 20,
             scale: 30,
             offsetX: 0,
             offsetY: 0,
             connectPoints: true,
+            showIntermediate: true,
             snapToGrid: true,
             activeTool: 'select',
             isDragging: false,
@@ -469,10 +486,13 @@
             originalStroke: '#a329ff',
             rotatedFill: 'rgba(94, 220, 255, 0.25)',
             rotatedStroke: '#5edcff',
+            ghostFill: 'rgba(255, 255, 255, 0.05)',
+            ghostStroke: 'rgba(255, 255, 255, 0.3)',
+            reflectLine: '#ff5edc',
             grid: 'rgba(255, 255, 255, 0.04)',
             axes: 'rgba(94, 220, 255, 0.3)',
             labels: 'rgba(148, 163, 184, 0.8)',
-            dashLine: 'rgba(255, 255, 255, 0.2)'
+            dashLine: 'rgba(255, 255, 255, 0.15)'
         };
 
         const canvas = document.getElementById('graphCanvas');
@@ -486,6 +506,8 @@
         const gridSizeSlider = document.getElementById('gridSizeSlider');
         const scaleSlider = document.getElementById('scaleSlider');
         const connectPointsCheck = document.getElementById('connectPoints');
+        const showIntermediateCheck = document.getElementById('showIntermediate');
+        const presetSelect = document.getElementById('presetSelect');
         const newPointX = document.getElementById('newPointX');
         const newPointY = document.getElementById('newPointY');
         const newTransformType = document.getElementById('newTransformType');
@@ -550,32 +572,53 @@
                 curr.x = cx + (curr.x - cx) * (t.params.sx !== undefined ? t.params.sx : 1);
                 curr.y = cy + (curr.y - cy) * (t.params.sy !== undefined ? t.params.sy : 1);
             } else if (t.type === 'reflect') {
-                if (t.params.axis === 'x') {
+                const axis = t.params.axis || 'x';
+                if (axis === 'x') {
                     curr.y = -curr.y;
-                } else if (t.params.axis === 'y') {
+                } else if (axis === 'y') {
                     curr.x = -curr.x;
-                } else if (t.params.axis === 'y=x') {
+                } else if (axis === 'y=x') {
                     let tmp = curr.x;
                     curr.x = curr.y;
                     curr.y = tmp;
-                } else if (t.params.axis === 'y=-x') {
+                } else if (axis === 'y=-x') {
                     let tmp = curr.x;
                     curr.x = -curr.y;
                     curr.y = -tmp;
+                } else if (axis === 'line_y') {
+                    // Reflection across y = k
+                    const k = t.params.value !== undefined ? t.params.value : 0;
+                    curr.y = 2 * k - curr.y;
+                } else if (axis === 'line_x') {
+                    // Reflection across x = h
+                    const h = t.params.value !== undefined ? t.params.value : 0;
+                    curr.x = 2 * h - curr.x;
+                } else if (axis === 'line_linear') {
+                    // Reflection across y = m*x + b
+                    const m = t.params.m !== undefined ? t.params.m : 1;
+                    const b = t.params.b !== undefined ? t.params.b : 0;
+                    const x0 = curr.x;
+                    const y0 = curr.y;
+                    curr.x = ((1 - m * m) * x0 + 2 * m * y0 - 2 * m * b) / (1 + m * m);
+                    curr.y = ((m * m - 1) * y0 + 2 * m * x0 + 2 * b) / (1 + m * m);
                 }
             }
-            // Round to avoid floating point weirdness
             return { x: Math.round(curr.x * 1000) / 1000, y: Math.round(curr.y * 1000) / 1000 };
         }
 
         function calculateTransforms() {
-            state.finalPoints = state.points.map(p => {
-                let curr = { x: p.x, y: p.y };
-                for (let t of state.transforms) {
-                    curr = applyTransformation(curr, t);
-                }
-                return { x: curr.x, y: curr.y, id: p.id + '_r' };
-            });
+            state.stepHistory = [];
+            let currentSet = state.points.map(p => ({ x: p.x, y: p.y, id: p.id }));
+
+            for (let t of state.transforms) {
+                currentSet = currentSet.map(p => {
+                    const transP = applyTransformation(p, t);
+                    return { x: transP.x, y: transP.y, id: p.id };
+                });
+                state.stepHistory.push(currentSet);
+            }
+
+            state.finalPoints = currentSet;
             updateResults();
             draw();
         }
@@ -627,15 +670,41 @@
                             <input type="number" step="0.1" value="${t.params.sy}" data-id="${t.id}" data-param="sy" class="w-full ui-input rounded px-1.5 py-1"></div>
                         </div>`;
                 } else if (t.type === 'reflect') {
+                    const isValLine = t.params.axis === 'line_y' || t.params.axis === 'line_x';
+                    const isLinear = t.params.axis === 'line_linear';
+
                     paramsHtml = `
-                        <div class="mt-2">
-                            <span class="text-[10px] text-slate-400 block">Axis:</span>
-                            <select data-id="${t.id}" data-param="axis" class="w-full ui-select rounded px-1.5 py-1 mt-1">
-                                <option value="x" ${t.params.axis === 'x' ? 'selected' : ''}>X-Axis (y=0)</option>
-                                <option value="y" ${t.params.axis === 'y' ? 'selected' : ''}>Y-Axis (x=0)</option>
-                                <option value="y=x" ${t.params.axis === 'y=x' ? 'selected' : ''}>Line y = x</option>
-                                <option value="y=-x" ${t.params.axis === 'y=-x' ? 'selected' : ''}>Line y = -x</option>
-                            </select>
+                        <div class="mt-2 flex flex-col gap-2">
+                            <div>
+                                <span class="text-[10px] text-slate-400 block">Line Type / Axis:</span>
+                                <select data-id="${t.id}" data-param="axis" class="w-full ui-select rounded px-1.5 py-1 mt-1 font-mono">
+                                    <option value="x" ${t.params.axis === 'x' ? 'selected' : ''}>X-Axis (y = 0)</option>
+                                    <option value="y" ${t.params.axis === 'y' ? 'selected' : ''}>Y-Axis (x = 0)</option>
+                                    <option value="line_y" ${t.params.axis === 'line_y' ? 'selected' : ''}>Horizontal Line (y = k)</option>
+                                    <option value="line_x" ${t.params.axis === 'line_x' ? 'selected' : ''}>Vertical Line (x = h)</option>
+                                    <option value="y=x" ${t.params.axis === 'y=x' ? 'selected' : ''}>Diagonal Line y = x</option>
+                                    <option value="y=-x" ${t.params.axis === 'y=-x' ? 'selected' : ''}>Diagonal Line y = -x</option>
+                                    <option value="line_linear" ${t.params.axis === 'line_linear' ? 'selected' : ''}>Linear Eq. (y = mx + b)</option>
+                                </select>
+                            </div>
+                            
+                            ${isValLine ? `
+                            <div>
+                                <span class="text-[10px] text-slate-400 block">${t.params.axis === 'line_y' ? 'Constant y (k):' : 'Constant x (h):'}</span>
+                                <input type="number" step="0.5" value="${t.params.value !== undefined ? t.params.value : 0}" data-id="${t.id}" data-param="value" class="w-full ui-input rounded px-1.5 py-1 mt-1 font-mono">
+                            </div>` : ''}
+
+                            ${isLinear ? `
+                            <div class="grid grid-cols-2 gap-2">
+                                <div>
+                                    <span class="text-[10px] text-slate-400 block">Slope (m):</span>
+                                    <input type="number" step="0.1" value="${t.params.m !== undefined ? t.params.m : 1}" data-id="${t.id}" data-param="m" class="w-full ui-input rounded px-1.5 py-1 font-mono">
+                                </div>
+                                <div>
+                                    <span class="text-[10px] text-slate-400 block">Intercept (b):</span>
+                                    <input type="number" step="0.5" value="${t.params.b !== undefined ? t.params.b : 0}" data-id="${t.id}" data-param="b" class="w-full ui-input rounded px-1.5 py-1 font-mono">
+                                </div>
+                            </div>` : ''}
                         </div>`;
                 }
 
@@ -643,7 +712,11 @@
                 el.innerHTML = `
                     <div class="flex justify-between items-center">
                         <span class="font-bold text-cyan-200">#${index+1} ${titleMap[t.type]}</span>
-                        <button class="text-red-400 hover:text-red-300" onclick="removeTransform('${t.id}')"><i class="fa-solid fa-trash text-[10px]"></i></button>
+                        <div class="flex items-center gap-1.5">
+                            ${index > 0 ? `<button class="text-slate-400 hover:text-white px-1" onclick="moveTransform(${index}, -1)"><i class="fa-solid fa-arrow-up text-[10px]"></i></button>` : ''}
+                            ${index < state.transforms.length - 1 ? `<button class="text-slate-400 hover:text-white px-1" onclick="moveTransform(${index}, 1)"><i class="fa-solid fa-arrow-down text-[10px]"></i></button>` : ''}
+                            <button class="text-red-400 hover:text-red-300 ml-1" onclick="removeTransform('${t.id}')"><i class="fa-solid fa-trash text-[10px]"></i></button>
+                        </div>
                     </div>
                     ${paramsHtml}
                 `;
@@ -661,6 +734,15 @@
                             t.params[param] = e.target.checked;
                         } else if (e.target.tagName === 'SELECT') {
                             t.params[param] = e.target.value;
+                            if (param === 'axis') {
+                                if (e.target.value === 'line_y' || e.target.value === 'line_x') {
+                                    if (t.params.value === undefined) t.params.value = 0;
+                                } else if (e.target.value === 'line_linear') {
+                                    if (t.params.m === undefined) t.params.m = 1;
+                                    if (t.params.b === undefined) t.params.b = 0;
+                                }
+                                updateTransformList();
+                            }
                         } else {
                             t.params[param] = parseFloat(e.target.value) || 0;
                         }
@@ -670,13 +752,25 @@
             });
         }
 
+        function moveTransform(index, direction) {
+            const targetIndex = index + direction;
+            if (targetIndex >= 0 && targetIndex < state.transforms.length) {
+                const temp = state.transforms[index];
+                state.transforms[index] = state.transforms[targetIndex];
+                state.transforms[targetIndex] = temp;
+                updateTransformList();
+                calculateTransforms();
+            }
+        }
+        window.moveTransform = moveTransform;
+
         function addTransform() {
             const type = newTransformType.value;
             let params = {};
             if (type === 'translate') params = { dx: 2, dy: 2 };
             else if (type === 'rotate') params = { cx: 0, cy: 0, angle: 90, clockwise: false };
             else if (type === 'dilate') params = { cx: 0, cy: 0, sx: 2, sy: 2 };
-            else if (type === 'reflect') params = { axis: 'x' };
+            else if (type === 'reflect') params = { axis: 'line_y', value: -3, m: 1, b: 0 };
 
             state.transforms.push({ id: 't_' + state.transformIdCounter++, type, params });
             updateTransformList();
@@ -742,11 +836,17 @@
                 return;
             }
 
-            let text = `[ FINAL COORDINATES ]\n`;
+            let text = `[ PIPELINE STEP COORDINATES ]\n`;
             state.points.forEach((p, i) => {
-                const rp = state.finalPoints[i];
                 const letter = String.fromCharCode(65 + i);
-                text += `${letter}(${p.x}, ${p.y}) → ${letter}'(${rp.x}, ${rp.y})\n`;
+                let chain = `${letter}(${p.x}, ${p.y})`;
+                
+                state.stepHistory.forEach((step, sIdx) => {
+                    const primes = "'".repeat(sIdx + 1);
+                    chain += ` → ${letter}${primes}(${step[i].x}, ${step[i].y})`;
+                });
+
+                text += chain + `\n`;
             });
             resultBoxEl.textContent = text;
         }
@@ -852,6 +952,62 @@
             ctx.fillText('0', x0 - 5, y0 + 5);
         }
 
+        function drawReflectionLines() {
+            state.transforms.forEach(t => {
+                if (t.type !== 'reflect') return;
+                
+                ctx.save();
+                ctx.beginPath();
+                ctx.strokeStyle = THEME.reflectLine;
+                ctx.lineWidth = 1.5;
+                ctx.setLineDash([6, 6]);
+
+                const axis = t.params.axis || 'x';
+                if (axis === 'x') {
+                    const p1 = mathToCanvas(-50, 0);
+                    const p2 = mathToCanvas(50, 0);
+                    ctx.moveTo(p1.x, p1.y);
+                    ctx.lineTo(p2.x, p2.y);
+                } else if (axis === 'y') {
+                    const p1 = mathToCanvas(0, -50);
+                    const p2 = mathToCanvas(0, 50);
+                    ctx.moveTo(p1.x, p1.y);
+                    ctx.lineTo(p2.x, p2.y);
+                } else if (axis === 'line_y') {
+                    const k = t.params.value !== undefined ? t.params.value : 0;
+                    const p1 = mathToCanvas(-50, k);
+                    const p2 = mathToCanvas(50, k);
+                    ctx.moveTo(p1.x, p1.y);
+                    ctx.lineTo(p2.x, p2.y);
+                } else if (axis === 'line_x') {
+                    const h = t.params.value !== undefined ? t.params.value : 0;
+                    const p1 = mathToCanvas(h, -50);
+                    const p2 = mathToCanvas(h, 50);
+                    ctx.moveTo(p1.x, p1.y);
+                    ctx.lineTo(p2.x, p2.y);
+                } else if (axis === 'y=x') {
+                    const p1 = mathToCanvas(-50, -50);
+                    const p2 = mathToCanvas(50, 50);
+                    ctx.moveTo(p1.x, p1.y);
+                    ctx.lineTo(p2.x, p2.y);
+                } else if (axis === 'y=-x') {
+                    const p1 = mathToCanvas(-50, 50);
+                    const p2 = mathToCanvas(50, -50);
+                    ctx.moveTo(p1.x, p1.y);
+                    ctx.lineTo(p2.x, p2.y);
+                } else if (axis === 'line_linear') {
+                    const m = t.params.m !== undefined ? t.params.m : 1;
+                    const b = t.params.b !== undefined ? t.params.b : 0;
+                    const p1 = mathToCanvas(-50, m * (-50) + b);
+                    const p2 = mathToCanvas(50, m * 50 + b);
+                    ctx.moveTo(p1.x, p1.y);
+                    ctx.lineTo(p2.x, p2.y);
+                }
+                ctx.stroke();
+                ctx.restore();
+            });
+        }
+
         function drawPolygon(points, fill, stroke) {
             if (points.length < 2) return;
             ctx.beginPath();
@@ -876,7 +1032,16 @@
 
         function draw() {
             drawGrid();
+            drawReflectionLines();
 
+            // Intermediate ghost shapes
+            if (state.showIntermediate && state.connectPoints && state.stepHistory.length > 1) {
+                for (let s = 0; s < state.stepHistory.length - 1; s++) {
+                    drawPolygon(state.stepHistory[s], THEME.ghostFill, THEME.ghostStroke);
+                }
+            }
+
+            // Original Polygon
             if (state.connectPoints && state.points.length > 1) {
                 drawPolygon(state.points, THEME.originalFill, THEME.originalStroke);
                 if (state.finalPoints.length === state.points.length && state.transforms.length > 0) {
@@ -929,6 +1094,7 @@
 
             // Final Points
             if (state.transforms.length > 0) {
+                const primes = "'".repeat(state.transforms.length);
                 state.finalPoints.forEach((p, index) => {
                     const cvs = mathToCanvas(p.x, p.y);
                     ctx.beginPath();
@@ -943,10 +1109,46 @@
                     ctx.font = 'bold 11px "Inter", sans-serif';
                     ctx.textAlign = 'left';
                     ctx.textBaseline = 'bottom';
-                    ctx.fillText(String.fromCharCode(65 + index) + "'", cvs.x + 8, cvs.y - 8);
+                    ctx.fillText(String.fromCharCode(65 + index) + primes, cvs.x + 8, cvs.y - 8);
                 });
             }
         }
+
+        // Preset Handlers
+        presetSelect.addEventListener('change', (e) => {
+            const val = e.target.value;
+            if (!val) return;
+            
+            state.points = [];
+            state.pointIdCounter = 0;
+
+            if (val === 'square') {
+                addPoint(-2, -2);
+                addPoint(2, -2);
+                addPoint(2, 2);
+                addPoint(-2, 2);
+            } else if (val === 'triangle') {
+                addPoint(0, 3);
+                addPoint(-3, -2);
+                addPoint(3, -2);
+            } else if (val === 'star') {
+                const outer = 3, inner = 1.2;
+                for (let i = 0; i < 10; i++) {
+                    const r = i % 2 === 0 ? outer : inner;
+                    const a = (i * Math.PI / 5) - Math.PI / 2;
+                    addPoint(Math.round(r * Math.cos(a) * 10) / 10, Math.round(r * Math.sin(a) * 10) / 10);
+                }
+            } else if (val === 'house') {
+                addPoint(-2, -2);
+                addPoint(2, -2);
+                addPoint(2, 1);
+                addPoint(0, 3);
+                addPoint(-2, 1);
+            }
+            
+            presetSelect.value = '';
+            showToast(`Loaded ${val.toUpperCase()} preset.`);
+        });
 
         // Tools
         const toolSelectBtn = document.getElementById('toolSelectBtn');
@@ -1004,6 +1206,11 @@
 
         connectPointsCheck.addEventListener('change', (e) => {
             state.connectPoints = e.target.checked;
+            draw();
+        });
+
+        showIntermediateCheck.addEventListener('change', (e) => {
+            state.showIntermediate = e.target.checked;
             draw();
         });
         
