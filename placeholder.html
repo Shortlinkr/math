@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Math Tool Hub</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Font Awesome 6.4.0 Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            color: #ffffff;
+            background: #050816;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow-x: hidden;
+        }
+
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.03); }
+        ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.2); border-radius: 8px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.4); }
+
+        .background {
+            position: fixed;
+            inset: 0;
+            z-index: -5;
+            overflow: hidden;
+            background:
+                radial-gradient(circle at 50% 20%, #15295f 0%, transparent 35%),
+                linear-gradient(135deg, #050816, #0b1028 50%, #080515);
+        }
+
+        .orb {
+            position: absolute;
+            border-radius: 50%;
+            filter: blur(80px);
+            opacity: 0.55;
+            animation: float 14s ease-in-out infinite alternate;
+        }
+
+        .orb.one { width: 450px; height: 450px; background: #2878ff; top: -5%; left: -5%; }
+        .orb.two { width: 380px; height: 380px; background: #a329ff; top: 40%; right: -5%; animation-delay: -4s; }
+        .orb.three { width: 320px; height: 320px; background: #00d9ff; bottom: -10%; left: 20%; animation-delay: -7s; }
+
+        @keyframes float {
+            0% { transform: translate(0, 0) scale(1); }
+            100% { transform: translate(60px, -40px) scale(1.1); }
+        }
+
+        .mouse-glow {
+            position: fixed;
+            width: 450px;
+            height: 450px;
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: -1;
+            background: radial-gradient(circle, rgba(94, 220, 255, 0.12), transparent 65%);
+            transform: translate(-50%, -50%);
+            transition: opacity 0.2s;
+        }
+
+        .glass {
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.02));
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            box-shadow:
+                inset 0 1px 0 rgba(255, 255, 255, 0.15),
+                0 20px 40px rgba(0, 0, 0, 0.4);
+            backdrop-filter: blur(24px) saturate(140%);
+            -webkit-backdrop-filter: blur(24px) saturate(140%);
+        }
+
+        .glass-card {
+            transition: all 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+        }
+
+        .glass-card:hover {
+            transform: translateY(-5px);
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.04));
+            box-shadow: 
+                0 25px 50px rgba(0, 0, 0, 0.5),
+                0 0 20px var(--hover-glow, rgba(94, 220, 255, 0.15));
+            border-color: var(--hover-border, rgba(94, 220, 255, 0.4));
+        }
+
+        .aero-badge {
+            background: rgba(5, 8, 22, 0.65);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.4);
+        }
+    </style>
+</head>
+<body class="p-4 sm:p-8">
+
+    <!-- Animated Background Orbs & Ambient Pointer Glow -->
+    <div class="background">
+        <div class="orb one"></div>
+        <div class="orb two"></div>
+        <div class="orb three"></div>
+    </div>
+    <div class="mouse-glow"></div>
+
+    <!-- Top Navigation Header -->
+    <header class="z-50 w-full max-w-6xl mx-auto mb-10">
+        <nav class="glass rounded-2xl px-6 py-4 flex flex-wrap items-center justify-between gap-4">
+            <div class="flex items-center gap-4">
+                <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-cyan-400 to-purple-600 flex items-center justify-center text-slate-900 text-2xl shadow-lg shadow-cyan-500/30">
+                    <i class="fa-solid fa-shapes"></i>
+                </div>
+                <div>
+                    <h1 class="font-extrabold text-2xl tracking-tight">Math<span class="text-cyan-400">.Hub</span></h1>
+                    <span class="text-xs text-cyan-200/80 font-medium tracking-widest uppercase">Modular Tool Directory</span>
+                </div>
+            </div>
+            
+            <div class="flex gap-3">
+                <div class="relative">
+                    <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-cyan-300/50 text-sm"></i>
+                    <input type="text" id="searchInput" placeholder="Search tools..." class="bg-[#050816]/60 border border-white/10 text-sm text-cyan-100 rounded-xl pl-9 pr-4 py-2 outline-none focus:border-cyan-400/50 focus:bg-[#050816]/80 transition-all w-48 sm:w-64 placeholder-cyan-100/30">
+                </div>
+            </div>
+        </nav>
+    </header>
+
+    <!-- Main Tool Directory Grid -->
+    <main class="flex-1 w-full max-w-6xl mx-auto z-10">
+        <div class="mb-8">
+            <h2 class="text-3xl font-extrabold mb-2 tracking-tight">Available Tools</h2>
+            <p class="text-slate-400 text-sm font-medium">Select a module below to launch its interactive environment.</p>
+        </div>
+
+        <div id="toolGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <!-- Cards generated dynamically via JS -->
+        </div>
+    </main>
+
+    <script>
+        /* ==========================================================================
+           1. AMBIENT POINTER GLOW
+           ========================================================================== */
+        const mouseGlow = document.querySelector('.mouse-glow');
+        window.addEventListener('mousemove', (e) => {
+            mouseGlow.style.left = e.clientX + 'px';
+            mouseGlow.style.top = e.clientY + 'px';
+        });
+
+        /* ==========================================================================
+           2. MODULAR TOOL CONFIGURATION REGISTRY
+           ========================================================================== */
+        const toolsConfig = [
+            {
+                id: "transform",
+                title: "Transformation Solver",
+                category: "Geometry",
+                description: "Interactive transformation visualizer. Snap points to a grid, adjust transformations, and instantly calculate paths with precision.",
+                icon: "fa-rotate",
+                file: "transform.html",
+                colorTheme: {
+                    main: "cyan",
+                    hex: "rgba(94, 220, 255, 0.4)",
+                    glow: "rgba(94, 220, 255, 0.15)",
+                    gradient: "from-cyan-400 to-blue-600"
+                }
+            },
+            {
+                id: "lines",
+                title: "Equations of Lines Solver",
+                category: "Geometry",
+                description: "Analyze linear equations with exact fractions, compare parallel or perpendicular lines, and construct equations through any point on an interactive graph.",
+                icon: "fa-chart-line",
+                file: "lines.html",
+                colorTheme: {
+                    main: "blue",
+                    hex: "rgba(96, 165, 250, 0.4)",
+                    glow: "rgba(96, 165, 250, 0.15)",
+                    gradient: "from-blue-400 to-indigo-600"
+                }
+            },
+            {
+                id: "paraversal",
+                title: "Parallel Lines & Transversals Solver",
+                category: "Geometry",
+                description: "Find missing angles formed by parallel lines and transversals, classify angle pairs, prove lines parallel with converse theorems, and solve algebraic expressions.",
+                icon: "fa-grip-lines",
+                file: "paraversal.html",
+                colorTheme: {
+                    main: "purple",
+                    hex: "rgba(192, 132, 252, 0.4)",
+                    glow: "rgba(192, 132, 252, 0.15)",
+                    gradient: "from-purple-400 to-fuchsia-600"
+                }
+            },
+            {
+                id: "angle",
+                title: "Angle Relationships Solver",
+                category: "Geometry",
+                description: "Classify adjacent, vertical, complementary, supplementary, and linear pair relationships, find missing vertex angles, and solve linear angle equations.",
+                icon: "fa-compass-drafting",
+                file: "angle.html",
+                colorTheme: {
+                    main: "emerald",
+                    hex: "rgba(52, 211, 153, 0.4)",
+                    glow: "rgba(52, 211, 153, 0.15)",
+                    gradient: "from-emerald-400 to-teal-600"
+                }
+            }
+        ];
+
+        /* ==========================================================================
+           3. DYNAMIC CARD RENDERING & SEARCH FILTERING
+           ========================================================================== */
+        const grid = document.getElementById('toolGrid');
+        const searchInput = document.getElementById('searchInput');
+
+        function renderTools(filterText = "") {
+            grid.innerHTML = "";
+            const lowerFilter = filterText.toLowerCase().trim();
+
+            const filteredTools = toolsConfig.filter(tool => 
+                tool.title.toLowerCase().includes(lowerFilter) || 
+                tool.category.toLowerCase().includes(lowerFilter) ||
+                tool.description.toLowerCase().includes(lowerFilter)
+            );
+
+            if (filteredTools.length === 0) {
+                grid.innerHTML = `<div class="col-span-full text-slate-400 text-sm py-8 text-center glass rounded-2xl">No tools found matching "${filterText}".</div>`;
+                return;
+            }
+
+            filteredTools.forEach(tool => {
+                const card = document.createElement('a');
+                card.href = tool.file;
+                card.className = "glass glass-card rounded-3xl p-6 flex flex-col cursor-pointer no-underline group block h-full relative overflow-hidden";
+                card.style.setProperty('--hover-border', tool.colorTheme.hex);
+                card.style.setProperty('--hover-glow', tool.colorTheme.glow);
+
+                card.innerHTML = `
+                    <div class="absolute top-0 right-0 w-32 h-32 bg-${tool.colorTheme.main}-500/20 rounded-full blur-3xl -mr-10 -mt-10 group-hover:bg-${tool.colorTheme.main}-400/30 transition-colors"></div>
+                    
+                    <div class="flex justify-between items-start mb-4 relative z-10">
+                        <div class="w-12 h-12 rounded-2xl bg-gradient-to-br ${tool.colorTheme.gradient} flex items-center justify-center text-slate-900 text-xl shadow-lg">
+                            <i class="fa-solid ${tool.icon}"></i>
+                        </div>
+                        <span class="aero-badge text-[10px] font-bold text-${tool.colorTheme.main}-300 uppercase tracking-wider px-2.5 py-1 rounded-full">${tool.category}</span>
+                    </div>
+                    
+                    <h3 class="text-xl font-bold mb-2 text-white group-hover:text-${tool.colorTheme.main}-300 transition-colors relative z-10">${tool.title}</h3>
+                    <p class="text-sm text-slate-300 mb-6 flex-1 relative z-10">${tool.description}</p>
+                    
+                    <div class="mt-auto border-t border-white/10 pt-4 flex items-center justify-between text-xs font-semibold text-slate-400 relative z-10">
+                        <span class="flex items-center gap-1.5"><i class="fa-solid fa-code text-${tool.colorTheme.main}-400/70"></i> HTML Module</span>
+                        <span class="group-hover:text-${tool.colorTheme.main}-300 transition-colors flex items-center gap-1">Launch <i class="fa-solid fa-arrow-right"></i></span>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        renderTools();
+
+        searchInput.addEventListener('input', (e) => {
+            renderTools(e.target.value);
+        });
+    </script>
+</body>
+</html>
