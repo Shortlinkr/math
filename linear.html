@@ -1,0 +1,2116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Algebra.Solver — Linear Equation Solver</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome 6.4.0 Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html, body {
+            min-height: 100vh;
+            width: 100vw;
+        }
+
+        @media (min-width: 1024px) {
+            html, body {
+                height: 100vh;
+                overflow: hidden;
+            }
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            color: #ffffff;
+            background: #050816;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .font-mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* Custom Scrollbar matching Geometry.Solver theme */
+        ::-webkit-scrollbar { width: 7px; height: 7px; }
+        ::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.03); border-radius: 8px; }
+        ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.2); border-radius: 8px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.4); }
+
+        /* Animated Background Orbs */
+        .background {
+            position: fixed;
+            inset: 0;
+            z-index: -5;
+            overflow: hidden;
+            background:
+                radial-gradient(circle at 50% 20%, #15295f 0%, transparent 35%),
+                linear-gradient(135deg, #050816, #0b1028 50%, #080515);
+        }
+
+        .orb {
+            position: absolute;
+            border-radius: 50%;
+            filter: blur(80px);
+            opacity: 0.55;
+            animation: float 14s ease-in-out infinite alternate;
+        }
+
+        .orb.one { width: 450px; height: 450px; background: #2878ff; top: 5%; left: -10%; }
+        .orb.two { width: 380px; height: 380px; background: #a329ff; top: 35%; right: -8%; animation-delay: -4s; }
+        .orb.three { width: 320px; height: 320px; background: #00d9ff; bottom: -5%; left: 35%; animation-delay: -7s; }
+
+        @keyframes float {
+            0% { transform: translate(0, 0) scale(1); }
+            100% { transform: translate(80px, -60px) scale(1.15); }
+        }
+
+        /* Ambient Pointer Glow */
+        .mouse-glow {
+            position: fixed;
+            width: 450px;
+            height: 450px;
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: -1;
+            background: radial-gradient(circle, rgba(94, 220, 255, 0.12), transparent 65%);
+            transform: translate(-50%, -50%);
+            transition: opacity 0.2s;
+        }
+
+        /* Glassmorphic Surfaces */
+        .glass {
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.03));
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            box-shadow:
+                inset 0 1px 0 rgba(255, 255, 255, 0.22),
+                inset 0 -1px rgba(255, 255, 255, 0.04),
+                0 30px 80px rgba(0, 0, 0, 0.35);
+            backdrop-filter: blur(28px) saturate(140%);
+            -webkit-backdrop-filter: blur(28px) saturate(140%);
+        }
+
+        .glass-inner {
+            background: rgba(5, 8, 22, 0.65);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.4);
+        }
+
+        /* Interactive Buttons */
+        .ui-btn {
+            position: relative;
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            color: #ffffff;
+            font-weight: 600;
+            box-shadow: inset 0 1px rgba(255, 255, 255, 0.2), 0 10px 25px rgba(0, 0, 0, 0.25);
+            transition: all 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .ui-btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            background: rgba(255, 255, 255, 0.16);
+            border-color: rgba(255, 255, 255, 0.35);
+            box-shadow: 0 15px 35px rgba(94, 220, 255, 0.25);
+        }
+
+        .ui-btn:active:not(:disabled) {
+            transform: translateY(1px);
+        }
+
+        .ui-btn-primary {
+            background: linear-gradient(135deg, #5edcff, #5d75ff);
+            color: #050816;
+            border: none;
+            font-weight: 700;
+            box-shadow: inset 0 1px rgba(255, 255, 255, 0.4), 0 12px 30px rgba(94, 220, 255, 0.35);
+        }
+
+        .ui-btn-primary:hover:not(:disabled) {
+            box-shadow: 0 18px 40px rgba(94, 220, 255, 0.5);
+            filter: brightness(1.08);
+        }
+
+        .ui-input {
+            background: rgba(5, 8, 22, 0.65);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            color: #e2e8f0;
+            backdrop-filter: blur(12px);
+            transition: all 0.25s ease;
+            outline: none;
+        }
+
+        .ui-input:focus {
+            border-color: #5edcff;
+            box-shadow: 0 0 15px rgba(94, 220, 255, 0.3);
+            background: rgba(5, 8, 22, 0.85);
+        }
+
+        input[type=range] {
+            -webkit-appearance: none;
+            background: rgba(255, 255, 255, 0.14);
+            border-radius: 8px;
+            height: 6px;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 18px;
+            width: 18px;
+            border-radius: 50%;
+            background: #5edcff;
+            cursor: pointer;
+            box-shadow: 0 0 10px rgba(94, 220, 255, 0.7);
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            border-radius: inherit;
+        }
+
+        /* Hover Tooltip & Toast Notifications */
+        #tooltip {
+            position: fixed;
+            background: rgba(5, 8, 22, 0.92);
+            color: #5edcff;
+            padding: 5px 11px;
+            border-radius: 8px;
+            font-size: 12px;
+            font-weight: 700;
+            font-family: 'JetBrains Mono', monospace;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.15s;
+            z-index: 100;
+            border: 1px solid rgba(94, 220, 255, 0.35);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5), 0 0 15px rgba(94, 220, 255, 0.2);
+            backdrop-filter: blur(6px);
+        }
+
+        .toast-container {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            z-index: 1000;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .toast {
+            background: rgba(5, 8, 22, 0.88);
+            color: white;
+            padding: 12px 20px;
+            border-radius: 12px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(94, 220, 255, 0.3);
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.4), 0 0 15px rgba(94, 220, 255, 0.15);
+            transform: translateX(120%);
+            transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+            font-size: 0.85rem;
+            font-weight: 600;
+        }
+
+        .toast.show {
+            transform: translateX(0);
+        }
+
+        .step-card {
+            background: rgba(255, 255, 255, 0.035);
+            border: 1px solid rgba(255, 255, 255, 0.09);
+            border-radius: 0.85rem;
+            padding: 0.55rem 0.75rem;
+            transition: border-color 0.2s ease;
+        }
+
+        .step-card:hover {
+            border-color: rgba(94, 220, 255, 0.3);
+        }
+    </style>
+</head>
+<body class="p-3 sm:p-5 gap-4">
+
+    <!-- Background Orbs & Ambient Pointer Glow -->
+    <div class="background">
+        <div class="orb one"></div>
+        <div class="orb two"></div>
+        <div class="orb three"></div>
+    </div>
+    <div class="mouse-glow"></div>
+
+    <!-- Top Header Navigation Bar -->
+    <header class="z-50 w-full flex-shrink-0">
+        <nav class="glass rounded-2xl px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+            <!-- Brand Emblem & Title -->
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-cyan-400 to-purple-600 flex items-center justify-center font-black text-slate-900 text-lg shadow-lg shadow-cyan-500/30">
+                    <i class="fa-solid fa-equals"></i>
+                </div>
+                <div>
+                    <h1 class="font-extrabold text-lg sm:text-xl tracking-tight">Algebra<span class="text-cyan-400">.Solver</span></h1>
+                    <span class="text-[10px] text-cyan-200/80 font-medium tracking-wide uppercase">Linear Equation Engine</span>
+                </div>
+            </div>
+
+            <!-- Center Mode Switcher Pill Bar -->
+            <div class="flex items-center bg-black/40 p-1 rounded-2xl border border-white/10 gap-1">
+                <button id="modeSingleBtn" class="mode-btn px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all bg-cyan-500/30 border border-cyan-400 text-white" title="Solve any linear equation in one variable">
+                    <i class="fa-solid fa-x text-cyan-300"></i>
+                    <span>Single Variable (x)</span>
+                </button>
+                <button id="modeSystemBtn" class="mode-btn px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all text-slate-300 hover:text-white border border-transparent" title="Solve a 2×2 system of linear equations in x and y">
+                    <i class="fa-solid fa-layer-group text-purple-300"></i>
+                    <span>2×2 System (x, y)</span>
+                </button>
+            </div>
+
+            <!-- Right Canvas View & Action Controls -->
+            <div class="flex flex-wrap items-center gap-2">
+                <!-- Canvas View Switcher (Graph View vs Balance Scale) -->
+                <div id="viewSwitcherWrap" class="flex items-center bg-black/40 p-1 rounded-xl border border-white/10 gap-1">
+                    <button id="viewGraphBtn" class="px-2.5 py-1 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all bg-purple-500/30 border border-purple-400 text-purple-100" title="Plot LHS and RHS lines on Cartesian plane">
+                        <i class="fa-solid fa-chart-line text-purple-300"></i>
+                        <span>Graph View</span>
+                    </button>
+                    <button id="viewScaleBtn" class="px-2.5 py-1 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all text-slate-300 hover:text-white border border-transparent" title="Visualize LHS vs RHS on a dynamic balance scale">
+                        <i class="fa-solid fa-scale-balanced text-cyan-300"></i>
+                        <span>Balance Scale</span>
+                    </button>
+                </div>
+
+                <button id="recenterBtn" class="ui-btn px-3 py-1.5 rounded-xl text-xs flex items-center gap-1.5" title="Recenter Graph Viewport">
+                    <i class="fa-solid fa-crosshairs text-cyan-300"></i>
+                    <span>Recenter</span>
+                </button>
+                <button id="headerCopyBtn" class="ui-btn px-3 py-1.5 rounded-xl text-xs flex items-center gap-1.5" title="Copy Full Step-by-Step Solution">
+                    <i class="fa-regular fa-copy text-emerald-300"></i>
+                    <span>Copy Solution</span>
+                </button>
+            </div>
+        </nav>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="flex-1 flex flex-col lg:flex-row gap-4 min-h-0 w-full relative z-10 lg:overflow-hidden">
+        
+        <!-- Left Sidebar (380px on desktop, scrollable glass panel) -->
+        <aside class="w-full lg:w-[380px] flex-shrink-0 glass rounded-3xl p-4 flex flex-col gap-3 overflow-y-auto max-h-full">
+            
+            <!-- =================================================================
+                 CARD 1: EQUATION INPUT CARD (.glass-inner)
+                 ================================================================= -->
+            <div class="glass-inner rounded-2xl p-3 border border-white/10 flex flex-col gap-2.5">
+                
+                <!-- SINGLE-VARIABLE INPUTS -->
+                <div id="singleInputSection" class="flex flex-col gap-2.5">
+                    <div class="flex justify-between items-center border-b border-white/10 pb-1.5">
+                        <label for="singleEqInput" class="text-[11px] font-bold text-cyan-400 uppercase tracking-widest">
+                            <i class="fa-solid fa-pen-to-square mr-1"></i> Linear Equation (1 Variable)
+                        </label>
+                        <span class="text-[10px] text-slate-400 font-mono">Any letter: x, n, t...</span>
+                    </div>
+
+                    <input type="text" id="singleEqInput" value="3(2x - 4) + 5 = 4x + 7" placeholder="e.g. 3(2x - 4) + 5 = 4x + 7" class="w-full ui-input rounded-xl px-3 py-2 text-sm font-mono text-cyan-100">
+
+                    <div class="grid grid-cols-12 gap-2">
+                        <button type="button" id="singleSolveBtn" class="col-span-8 ui-btn ui-btn-primary py-2 rounded-xl text-xs flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-bolt"></i> Solve
+                        </button>
+                        <button type="button" id="singleClearBtn" class="col-span-4 ui-btn py-2 rounded-xl text-xs text-slate-300 hover:text-red-300 flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-eraser"></i> Clear
+                        </button>
+                    </div>
+
+                    <!-- Quick-Type Example Chips -->
+                    <div>
+                        <span class="text-[10px] text-slate-400 font-bold uppercase tracking-wider block mb-1.5">Quick Examples:</span>
+                        <div class="flex flex-wrap gap-1.5">
+                            <button type="button" data-single-ex="4x - 9 = 19" class="single-ex-btn ui-btn px-2 py-1 rounded-lg text-[10px] font-semibold text-cyan-200">Two-Step</button>
+                            <button type="button" data-single-ex="3(2x - 4) + 5 = 4x + 7" class="single-ex-btn ui-btn px-2 py-1 rounded-lg text-[10px] font-semibold text-purple-200">Distribute</button>
+                            <button type="button" data-single-ex="7n - 11 = 3n + 13" class="single-ex-btn ui-btn px-2 py-1 rounded-lg text-[10px] font-semibold text-blue-200">Both Sides</button>
+                            <button type="button" data-single-ex="(2/3)x - 4 = (1/6)x + 5" class="single-ex-btn ui-btn px-2 py-1 rounded-lg text-[10px] font-semibold text-emerald-200">Fractions</button>
+                            <button type="button" data-single-ex="(x + 3)/4 = (2x - 1)/5" class="single-ex-btn ui-btn px-2 py-1 rounded-lg text-[10px] font-semibold text-amber-200">Proportion</button>
+                            <button type="button" data-single-ex="2(3x + 4) = 6x - 5" class="single-ex-btn ui-btn px-2 py-1 rounded-lg text-[10px] font-semibold text-rose-200">No Solution</button>
+                            <button type="button" data-single-ex="4(x - 2) + 10 = 2(2x + 1)" class="single-ex-btn ui-btn px-2 py-1 rounded-lg text-[10px] font-semibold text-teal-200">Infinite</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 2×2 SYSTEM INPUTS -->
+                <div id="systemInputSection" class="hidden flex-col gap-2.5">
+                    <div class="flex justify-between items-center border-b border-white/10 pb-1.5">
+                        <span class="text-[11px] font-bold text-cyan-400 uppercase tracking-widest">
+                            <i class="fa-solid fa-layer-group mr-1"></i> 2×2 Linear System (x, y)
+                        </span>
+                        <span class="text-[10px] text-slate-400 font-mono">Standard or Slope-Int</span>
+                    </div>
+
+                    <div>
+                        <div class="flex items-center gap-1.5 mb-1">
+                            <span class="w-2 h-2 rounded-full bg-[#a329ff] shadow-[0_0_8px_#a329ff]"></span>
+                            <label for="sysEq1Input" class="text-[10px] font-bold text-purple-300 uppercase">Equation 1</label>
+                        </div>
+                        <input type="text" id="sysEq1Input" value="2x + 3y = 12" placeholder="e.g. 2x + 3y = 12" class="w-full ui-input rounded-xl px-3 py-1.5 text-xs font-mono text-purple-100">
+                    </div>
+
+                    <div>
+                        <div class="flex items-center gap-1.5 mb-1">
+                            <span class="w-2 h-2 rounded-full bg-[#5edcff] shadow-[0_0_8px_#5edcff]"></span>
+                            <label for="sysEq2Input" class="text-[10px] font-bold text-cyan-300 uppercase">Equation 2</label>
+                        </div>
+                        <input type="text" id="sysEq2Input" value="4x - y = 5" placeholder="e.g. 4x - y = 5" class="w-full ui-input rounded-xl px-3 py-1.5 text-xs font-mono text-cyan-100">
+                    </div>
+
+                    <div class="grid grid-cols-12 gap-2">
+                        <button type="button" id="sysSolveBtn" class="col-span-8 ui-btn ui-btn-primary py-2 rounded-xl text-xs flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-bolt"></i> Solve System
+                        </button>
+                        <button type="button" id="sysClearBtn" class="col-span-4 ui-btn py-2 rounded-xl text-xs text-slate-300 hover:text-red-300 flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-eraser"></i> Clear
+                        </button>
+                    </div>
+
+                    <!-- Quick-Type System Example Chips -->
+                    <div>
+                        <span class="text-[10px] text-slate-400 font-bold uppercase tracking-wider block mb-1.5">Quick System Examples:</span>
+                        <div class="flex flex-wrap gap-1.5">
+                            <button type="button" data-sys-e1="2x + 3y = 12" data-sys-e2="4x - y = 5" class="sys-ex-btn ui-btn px-2 py-1 rounded-lg text-[10px] font-semibold text-cyan-200">Standard</button>
+                            <button type="button" data-sys-e1="y = 2x - 1" data-sys-e2="y = -x + 8" class="sys-ex-btn ui-btn px-2 py-1 rounded-lg text-[10px] font-semibold text-purple-200">Slope-Int</button>
+                            <button type="button" data-sys-e1="(1/2)x + (1/3)y = 4" data-sys-e2="(3/4)x - y = 1" class="sys-ex-btn ui-btn px-2 py-1 rounded-lg text-[10px] font-semibold text-emerald-200">Fractions</button>
+                            <button type="button" data-sys-e1="3x - 2y = 6" data-sys-e2="6x - 4y = 20" class="sys-ex-btn ui-btn px-2 py-1 rounded-lg text-[10px] font-semibold text-rose-200">Parallel</button>
+                            <button type="button" data-sys-e1="2x - y = 4" data-sys-e2="4x - 2y = 8" class="sys-ex-btn ui-btn px-2 py-1 rounded-lg text-[10px] font-semibold text-teal-200">Coincident</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Inline Error Alert -->
+            <div id="errorAlert" class="hidden bg-red-500/15 border border-red-400/40 text-red-200 rounded-2xl p-3 text-xs font-medium flex items-start gap-2">
+                <i class="fa-solid fa-triangle-exclamation text-red-400 mt-0.5"></i>
+                <span id="errorAlertText"></span>
+            </div>
+
+            <!-- =================================================================
+                 CARD 2: FINAL ANSWER HIGHLIGHT CARD (.glass-inner)
+                 ================================================================= -->
+            <div id="answerCard" class="glass-inner rounded-2xl p-3 border border-white/10 flex flex-col gap-2">
+                <div class="flex items-center justify-between gap-2 border-b border-white/10 pb-1.5">
+                    <span class="text-[11px] font-bold text-purple-400 uppercase tracking-widest">
+                        <i class="fa-solid fa-star mr-1"></i> Exact Solution
+                    </span>
+                    <span id="classificationBadge" class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-400/40">
+                        Unique Solution
+                    </span>
+                </div>
+
+                <div class="bg-gradient-to-r from-cyan-500/15 to-purple-500/15 border border-cyan-400/30 rounded-xl p-2.5 flex items-center justify-between gap-2">
+                    <div class="min-w-0">
+                        <div id="exactSolutionText" class="font-mono text-base sm:text-lg font-extrabold text-cyan-300 truncate">x = 7</div>
+                        <div id="decimalApproxText" class="font-mono text-[11px] text-slate-300">Exact integer solution</div>
+                    </div>
+                    <div id="verifyBadge" class="px-2.5 py-1 rounded-lg text-[10px] font-mono font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-400/30 flex-shrink-0">
+                        LHS = RHS Verified ✓
+                    </div>
+                </div>
+            </div>
+
+            <!-- =================================================================
+                 CARD 3: STEP-BY-STEP ALGEBRAIC BREAKDOWN CARD (.glass-inner)
+                 ================================================================= -->
+            <div class="glass-inner rounded-2xl p-3 border border-white/10 flex-1 flex flex-col min-h-[190px]">
+                <div class="flex items-center justify-between mb-2">
+                    <label class="text-[11px] font-bold text-cyan-400 uppercase tracking-widest">
+                        <i class="fa-solid fa-stairs mr-1"></i> Step-by-Step Algebraic Breakdown
+                    </label>
+                    <button type="button" id="sidebarCopyBtn" class="text-[10px] font-bold text-cyan-300 hover:text-white uppercase tracking-wider flex items-center gap-1 transition-colors">
+                        <i class="fa-regular fa-copy"></i> Copy
+                    </button>
+                </div>
+                <div id="stepsList" class="flex-1 overflow-y-auto pr-1 flex flex-col gap-2">
+                    <!-- Numbered step cards dynamically populated -->
+                </div>
+            </div>
+
+        </aside>
+
+        <!-- Right Interactive Canvas Container (#canvasContainer) -->
+        <section id="canvasContainer" class="flex-1 glass rounded-3xl relative h-full w-full min-h-[360px] flex flex-col overflow-hidden shadow-2xl">
+            <canvas id="solverCanvas"></canvas>
+
+            <!-- Interactive Balance Scale Overlay Controls (Visible only in Balance Scale View) -->
+            <div id="scaleOverlayBar" class="hidden absolute bottom-4 left-4 right-4 sm:left-auto sm:right-4 sm:w-[370px] glass-inner p-3 rounded-2xl border border-cyan-400/30 flex-col gap-2 backdrop-blur-md shadow-xl">
+                <div class="flex items-center justify-between">
+                    <span class="text-[10px] font-bold text-cyan-300 uppercase tracking-wider">
+                        <i class="fa-solid fa-sliders mr-1"></i> Test Variable Value (<span id="scaleVarName">x</span>)
+                    </span>
+                    <button type="button" id="snapToSolBtn" class="ui-btn ui-btn-primary px-2.5 py-1 rounded-lg text-[10px] flex items-center gap-1">
+                        <i class="fa-solid fa-magnet"></i> Snap to Solution
+                    </button>
+                </div>
+                <div class="flex items-center gap-2.5">
+                    <input type="range" id="scaleTestSlider" min="-10" max="20" step="0.1" value="7" class="flex-1">
+                    <span id="scaleTestValLabel" class="font-mono text-xs font-bold text-white bg-black/50 px-2 py-0.5 rounded border border-white/10 min-w-[68px] text-center">x = 7</span>
+                </div>
+                <div class="grid grid-cols-2 gap-2 text-[10px] font-mono">
+                    <div class="bg-purple-500/15 border border-purple-400/30 rounded-lg px-2 py-1 text-purple-200 truncate">
+                        LHS: <span id="scaleLhsVal" class="font-bold text-white">35</span>
+                    </div>
+                    <div class="bg-cyan-500/15 border border-cyan-400/30 rounded-lg px-2 py-1 text-cyan-200 truncate">
+                        RHS: <span id="scaleRhsVal" class="font-bold text-white">35</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Bottom-Left Legend Overlay (Visible in Graph View) -->
+            <div id="graphLegend" class="absolute bottom-4 left-4 glass-inner p-2.5 rounded-2xl border border-white/10 flex flex-col gap-1.5 backdrop-blur-md pointer-events-none">
+                <div class="flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-purple-200">
+                    <div class="w-3 h-1 rounded bg-[#a329ff] shadow-[0_0_8px_#a329ff]"></div> <span id="legendLine1">y = LHS(x)</span>
+                </div>
+                <div class="flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-cyan-300">
+                    <div class="w-3 h-1 rounded bg-[#5edcff] shadow-[0_0_8px_#5edcff]"></div> <span id="legendLine2">y = RHS(x)</span>
+                </div>
+            </div>
+
+            <!-- Top-Left Interactive Controls Hint -->
+            <div id="canvasHintPill" class="absolute top-4 left-4 glass-inner px-3 py-1 rounded-full border border-white/10 text-[10px] font-medium text-slate-300 backdrop-blur-md pointer-events-none hidden sm:flex items-center gap-1.5">
+                <i class="fa-solid fa-hand-pointer text-cyan-400"></i> Drag (or Space+Drag) to pan • Scroll to zoom • Hover for coordinates
+            </div>
+
+            <!-- Top-Right Mode/View Badge -->
+            <div id="canvasModeBadge" class="absolute top-4 right-4 glass-inner px-3 py-1 rounded-full border border-cyan-400/30 text-[10px] font-bold text-cyan-300 uppercase tracking-widest backdrop-blur-md shadow-lg flex items-center gap-1.5 pointer-events-none">
+                <i class="fa-solid fa-chart-line"></i> Graphical Intersection View
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Coordinate Hover Tooltip & Toast Container -->
+    <div id="tooltip"></div>
+    <div class="toast-container" id="toastContainer"></div>
+
+    <script>
+        /* ==========================================================================
+           1. AMBIENT POINTER GLOW & TOAST NOTIFICATIONS
+           ========================================================================== */
+        const mouseGlow = document.querySelector('.mouse-glow');
+        window.addEventListener('mousemove', (e) => {
+            mouseGlow.style.left = e.clientX + 'px';
+            mouseGlow.style.top = e.clientY + 'px';
+        });
+
+        function showToast(message) {
+            const toast = document.createElement('div');
+            toast.className = 'toast flex items-center gap-2';
+            toast.innerHTML = `<i class="fa-solid fa-circle-info text-cyan-400"></i> ${message}`;
+            document.getElementById('toastContainer').appendChild(toast);
+            
+            setTimeout(() => toast.classList.add('show'), 10);
+            setTimeout(() => {
+                toast.classList.remove('show');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        /* ==========================================================================
+           2. EXACT RATIONAL FRACTION CLASS (GCD REDUCTION & EXACT ARITHMETIC)
+           ========================================================================== */
+        class Fraction {
+            constructor(num, den = 1) {
+                if (den === 0) throw new Error("Division by zero is undefined.");
+                if (!Number.isInteger(num) || !Number.isInteger(den)) {
+                    const converted = Fraction.fromNumber(num / den);
+                    this.num = converted.num;
+                    this.den = converted.den;
+                    return;
+                }
+                if (num === 0) {
+                    this.num = 0;
+                    this.den = 1;
+                    return;
+                }
+                if (den < 0) {
+                    num = -num;
+                    den = -den;
+                }
+                const g = Fraction.gcd(num, den);
+                this.num = num / g;
+                this.den = den / g;
+            }
+
+            static gcd(a, b) {
+                a = Math.abs(Math.round(a));
+                b = Math.abs(Math.round(b));
+                while (b !== 0) {
+                    const t = b;
+                    b = a % b;
+                    a = t;
+                }
+                return a === 0 ? 1 : a;
+            }
+
+            static lcm(a, b) {
+                a = Math.abs(Math.round(a));
+                b = Math.abs(Math.round(b));
+                if (a === 0 || b === 0) return 1;
+                return (a / Fraction.gcd(a, b)) * b;
+            }
+
+            static fromString(str) {
+                if (!str.includes('.')) return new Fraction(parseInt(str, 10), 1);
+                const [intPart, decPart] = str.split('.');
+                const factor = Math.pow(10, (decPart || '').length);
+                return new Fraction(parseInt((intPart || '0') + (decPart || ''), 10), factor);
+            }
+
+            static fromNumber(val) {
+                if (!Number.isFinite(val)) throw new Error("Invalid numeric value.");
+                if (Number.isInteger(val)) return new Fraction(val, 1);
+                const str = val.toString();
+                if (str.includes('e') || str.includes('E')) {
+                    const factor = 1e8;
+                    return new Fraction(Math.round(val * factor), factor);
+                }
+                return Fraction.fromString(str);
+            }
+
+            add(other) {
+                return new Fraction(this.num * other.den + other.num * this.den, this.den * other.den);
+            }
+
+            sub(other) {
+                return new Fraction(this.num * other.den - other.num * this.den, this.den * other.den);
+            }
+
+            mul(other) {
+                return new Fraction(this.num * other.num, this.den * other.den);
+            }
+
+            div(other) {
+                if (other.num === 0) throw new Error("Division by zero is undefined.");
+                return new Fraction(this.num * other.den, this.den * other.num);
+            }
+
+            neg() {
+                return new Fraction(-this.num, this.den);
+            }
+
+            abs() {
+                return new Fraction(Math.abs(this.num), this.den);
+            }
+
+            isZero() {
+                return this.num === 0;
+            }
+
+            equals(other) {
+                return other instanceof Fraction && this.num === other.num && this.den === other.den;
+            }
+
+            toFloat() {
+                return this.num / this.den;
+            }
+
+            toString() {
+                return this.den === 1 ? `${this.num}` : `${this.num}/${this.den}`;
+            }
+
+            toMixedOrDecimalNote() {
+                if (this.den === 1) return "Exact integer solution";
+                const dec = this.toFloat();
+                const decStr = Number.isInteger(dec * 1e6)
+                    ? dec.toString()
+                    : `≈ ${dec.toFixed(4).replace(/\.?0+$/, '')}`;
+                if (Math.abs(this.num) > this.den) {
+                    const whole = Math.trunc(this.num / this.den);
+                    const rem = Math.abs(this.num % this.den);
+                    return `Mixed: ${whole} ${rem}/${this.den}  (${decStr})`;
+                }
+                return `Decimal: ${decStr}`;
+            }
+        }
+
+        const ZERO = new Fraction(0, 1);
+        const ONE = new Fraction(1, 1);
+
+        /* ==========================================================================
+           3. RECURSIVE-DESCENT LINEAR EXPRESSION PARSER
+           Supports:
+             - Single-variable mode: auto-detects any single letter (x, n, t, a, etc.)
+             - Two-variable mode: parses linear combinations a*x + b*y + c
+             - Parentheses, nested grouping, unary +/-, implicit multiplication
+               (3x, 2(x-1), (x+1)/4, 2/3x), fractions, and decimals.
+             - Rejects non-linear terms (x^2, xy, 1/x) and syntax errors cleanly.
+           ========================================================================== */
+        function tokenizeExpression(rawStr) {
+            const cleaned = (rawStr || '').trim();
+            if (!cleaned) throw new Error("Expression cannot be empty.");
+
+            const tokens = [];
+            let i = 0;
+            while (i < cleaned.length) {
+                const ch = cleaned[i];
+                if (/\s/.test(ch)) { i++; continue; }
+                if (ch === '^') {
+                    throw new Error("Exponents ('^') are not supported — enter a linear equation.");
+                }
+                if (/[0-9.]/.test(ch)) {
+                    let numStr = '';
+                    let dots = 0;
+                    while (i < cleaned.length && /[0-9.]/.test(cleaned[i])) {
+                        if (cleaned[i] === '.') dots++;
+                        if (dots > 1) throw new Error(`Invalid decimal number near "${numStr}.".`);
+                        numStr += cleaned[i++];
+                    }
+                    if (numStr === '.') throw new Error("Standalone decimal '.' is invalid.");
+                    tokens.push({ type: 'NUM', value: Fraction.fromString(numStr) });
+                    continue;
+                }
+                if (/[a-zA-Z]/.test(ch)) {
+                    tokens.push({ type: 'VAR', value: ch });
+                    i++;
+                    continue;
+                }
+                if ('+-*/()'.includes(ch)) {
+                    tokens.push({ type: ch, value: ch });
+                    i++;
+                    continue;
+                }
+                throw new Error(`Unsupported character "${ch}". Use numbers, variables, +, -, *, /, and parentheses.`);
+            }
+            return tokens;
+        }
+
+        // Parses a linear expression in 1 variable (returns { m: Fraction, c: Fraction, varName: string | null })
+        function parseSingleVarLinear(rawStr, expectedVar = null) {
+            const tokens = tokenizeExpression(rawStr);
+            if (tokens.length === 0) throw new Error("Expression cannot be empty.");
+
+            let detectedVar = expectedVar;
+            let pos = 0;
+            const peek = () => tokens[pos] || null;
+            const consume = (t) => {
+                const tok = tokens[pos];
+                if (!tok || (t && tok.type !== t)) {
+                    throw new Error(`Expected "${t || 'token'}" near "${tok ? tok.value : 'end of expression'}".`);
+                }
+                pos++;
+                return tok;
+            };
+
+            function parseExpr() {
+                let left = parseTerm();
+                while (peek() && (peek().type === '+' || peek().type === '-')) {
+                    const op = consume().type;
+                    const right = parseTerm();
+                    left = op === '+'
+                        ? { m: left.m.add(right.m), c: left.c.add(right.c) }
+                        : { m: left.m.sub(right.m), c: left.c.sub(right.c) };
+                }
+                return left;
+            }
+
+            function parseTerm() {
+                let left = parseImplicit();
+                while (peek() && (peek().type === '*' || peek().type === '/')) {
+                    const op = consume().type;
+                    const right = parseImplicit();
+                    if (op === '*') {
+                        if (left.m.isZero()) left = { m: left.c.mul(right.m), c: left.c.mul(right.c) };
+                        else if (right.m.isZero()) left = { m: right.c.mul(left.m), c: right.c.mul(left.c) };
+                        else throw new Error(`Non-linear term detected (cannot multiply ${detectedVar} by ${detectedVar}).`);
+                    } else {
+                        if (!right.m.isZero()) throw new Error(`Cannot divide by variable "${detectedVar}".`);
+                        if (right.c.isZero()) throw new Error("Division by zero is undefined.");
+                        left = { m: left.m.div(right.c), c: left.c.div(right.c) };
+                    }
+                }
+                return left;
+            }
+
+            function parseImplicit() {
+                let left = parseUnary();
+                while (peek() && (peek().type === 'NUM' || peek().type === 'VAR' || peek().type === '(')) {
+                    const right = parseUnary();
+                    if (left.m.isZero()) left = { m: left.c.mul(right.m), c: left.c.mul(right.c) };
+                    else if (right.m.isZero()) left = { m: right.c.mul(left.m), c: right.c.mul(left.c) };
+                    else throw new Error(`Non-linear product detected (cannot multiply ${detectedVar} by ${detectedVar}).`);
+                }
+                return left;
+            }
+
+            function parseUnary() {
+                if (peek() && peek().type === '+') {
+                    consume('+');
+                    return parseUnary();
+                }
+                if (peek() && peek().type === '-') {
+                    consume('-');
+                    const inner = parseUnary();
+                    return { m: inner.m.neg(), c: inner.c.neg() };
+                }
+                return parsePrimary();
+            }
+
+            function parsePrimary() {
+                const tok = peek();
+                if (!tok) throw new Error("Unexpected end of expression.");
+                if (tok.type === 'NUM') {
+                    let val = consume('NUM').value;
+                    if (peek() && peek().type === '/' && tokens[pos + 1] && tokens[pos + 1].type === 'NUM') {
+                        consume('/');
+                        val = val.div(consume('NUM').value);
+                    }
+                    return { m: ZERO, c: val };
+                }
+                if (tok.type === 'VAR') {
+                    const v = consume('VAR').value;
+                    if (!detectedVar) {
+                        detectedVar = v;
+                    } else if (detectedVar !== v) {
+                        throw new Error(`Multiple variables ("${detectedVar}" and "${v}") found. Switch to "2×2 System (x, y)" mode or use one variable.`);
+                    }
+                    return { m: ONE, c: ZERO };
+                }
+                if (tok.type === '(') {
+                    consume('(');
+                    const inner = parseExpr();
+                    consume(')');
+                    return inner;
+                }
+                throw new Error(`Unexpected token "${tok.value}".`);
+            }
+
+            const result = parseExpr();
+            if (pos < tokens.length) {
+                throw new Error(`Unexpected token "${tokens[pos].value}" (check for missing operator or unmatched ')').`);
+            }
+            return { m: result.m, c: result.c, varName: detectedVar };
+        }
+
+        // Parses a linear expression in x and y (returns { a: Fraction, b: Fraction, c: Fraction } representing a*x + b*y + c)
+        function parseTwoVarLinear(rawStr) {
+            const tokens = tokenizeExpression(rawStr);
+            if (tokens.length === 0) throw new Error("Expression cannot be empty.");
+
+            let pos = 0;
+            const peek = () => tokens[pos] || null;
+            const consume = (t) => {
+                const tok = tokens[pos];
+                if (!tok || (t && tok.type !== t)) {
+                    throw new Error(`Expected "${t || 'token'}" near "${tok ? tok.value : 'end'}".`);
+                }
+                pos++;
+                return tok;
+            };
+
+            const isConstOnly = (node) => node.a.isZero() && node.b.isZero();
+
+            function parseExpr() {
+                let left = parseTerm();
+                while (peek() && (peek().type === '+' || peek().type === '-')) {
+                    const op = consume().type;
+                    const right = parseTerm();
+                    left = op === '+'
+                        ? { a: left.a.add(right.a), b: left.b.add(right.b), c: left.c.add(right.c) }
+                        : { a: left.a.sub(right.a), b: left.b.sub(right.b), c: left.c.sub(right.c) };
+                }
+                return left;
+            }
+
+            function parseTerm() {
+                let left = parseImplicit();
+                while (peek() && (peek().type === '*' || peek().type === '/')) {
+                    const op = consume().type;
+                    const right = parseImplicit();
+                    if (op === '*') {
+                        if (isConstOnly(left)) {
+                            left = { a: left.c.mul(right.a), b: left.c.mul(right.b), c: left.c.mul(right.c) };
+                        } else if (isConstOnly(right)) {
+                            left = { a: right.c.mul(left.a), b: right.c.mul(left.b), c: right.c.mul(left.c) };
+                        } else {
+                            throw new Error("Non-linear product of variables (e.g. x*y or x^2) is not allowed in a linear system.");
+                        }
+                    } else {
+                        if (!isConstOnly(right)) throw new Error("Cannot divide by variable x or y.");
+                        if (right.c.isZero()) throw new Error("Division by zero is undefined.");
+                        left = { a: left.a.div(right.c), b: left.b.div(right.c), c: left.c.div(right.c) };
+                    }
+                }
+                return left;
+            }
+
+            function parseImplicit() {
+                let left = parseUnary();
+                while (peek() && (peek().type === 'NUM' || peek().type === 'VAR' || peek().type === '(')) {
+                    const right = parseUnary();
+                    if (isConstOnly(left)) {
+                        left = { a: left.c.mul(right.a), b: left.c.mul(right.b), c: left.c.mul(right.c) };
+                    } else if (isConstOnly(right)) {
+                        left = { a: right.c.mul(left.a), b: right.c.mul(left.b), c: right.c.mul(left.c) };
+                    } else {
+                        throw new Error("Non-linear product of variables is not allowed in a linear system.");
+                    }
+                }
+                return left;
+            }
+
+            function parseUnary() {
+                if (peek() && peek().type === '+') {
+                    consume('+');
+                    return parseUnary();
+                }
+                if (peek() && peek().type === '-') {
+                    consume('-');
+                    const inner = parseUnary();
+                    return { a: inner.a.neg(), b: inner.b.neg(), c: inner.c.neg() };
+                }
+                return parsePrimary();
+            }
+
+            function parsePrimary() {
+                const tok = peek();
+                if (!tok) throw new Error("Unexpected end of expression.");
+                if (tok.type === 'NUM') {
+                    let val = consume('NUM').value;
+                    if (peek() && peek().type === '/' && tokens[pos + 1] && tokens[pos + 1].type === 'NUM') {
+                        consume('/');
+                        val = val.div(consume('NUM').value);
+                    }
+                    return { a: ZERO, b: ZERO, c: val };
+                }
+                if (tok.type === 'VAR') {
+                    const v = consume('VAR').value.toLowerCase();
+                    if (v === 'x') return { a: ONE, b: ZERO, c: ZERO };
+                    if (v === 'y') return { a: ZERO, b: ONE, c: ZERO };
+                    throw new Error(`Unsupported variable "${tok.value}" in 2×2 mode. Use x and y.`);
+                }
+                if (tok.type === '(') {
+                    consume('(');
+                    const inner = parseExpr();
+                    consume(')');
+                    return inner;
+                }
+                throw new Error(`Unexpected token "${tok.value}".`);
+            }
+
+            const result = parseExpr();
+            if (pos < tokens.length) {
+                throw new Error(`Unexpected token "${tokens[pos].value}".`);
+            }
+            return result;
+        }
+
+        function formatSingleLinear(m, c, varName = 'x') {
+            const parts = [];
+            if (!m.isZero()) {
+                if (m.equals(ONE)) parts.push(varName);
+                else if (m.equals(ONE.neg())) parts.push(`-${varName}`);
+                else parts.push(`${m.toString()}${varName}`);
+            }
+            if (!c.isZero() || parts.length === 0) {
+                if (parts.length === 0) parts.push(c.toString());
+                else if (c.num > 0) parts.push(`+ ${c.toString()}`);
+                else parts.push(`- ${c.neg().toString()}`);
+            }
+            return parts.join(' ');
+        }
+
+        function formatStandardTwoVar(A, B, C) {
+            const lhsParts = [];
+            if (!A.isZero()) {
+                if (A.equals(ONE)) lhsParts.push('x');
+                else if (A.equals(ONE.neg())) lhsParts.push('-x');
+                else lhsParts.push(`${A.toString()}x`);
+            }
+            if (!B.isZero()) {
+                if (lhsParts.length === 0) {
+                    if (B.equals(ONE)) lhsParts.push('y');
+                    else if (B.equals(ONE.neg())) lhsParts.push('-y');
+                    else lhsParts.push(`${B.toString()}y`);
+                } else {
+                    const absB = B.abs();
+                    const term = absB.equals(ONE) ? 'y' : `${absB.toString()}y`;
+                    lhsParts.push(B.num > 0 ? `+ ${term}` : `- ${term}`);
+                }
+            }
+            if (lhsParts.length === 0) lhsParts.push('0');
+            return `${lhsParts.join(' ')} = ${C.toString()}`;
+        }
+
+        /* ==========================================================================
+           4. APPLICATION STATE & VISUAL THEME TOKENS
+           ========================================================================== */
+        const state = {
+            mode: 'single',      // 'single' | 'system'
+            canvasView: 'graph', // 'graph' | 'scale'
+
+            // Graph Viewport Camera
+            camX: 0,
+            camY: 0,
+            scale: 40, // pixels per mathematical unit
+
+            // Panning & Pointer Interaction
+            isDragging: false,
+            spacePressed: false,
+            dragStart: { x: 0, y: 0 },
+            mouseCanvasPos: null,
+
+            // Solved Data
+            singleResult: null,
+            systemResult: null,
+
+            // Balance Scale Interactive Test Value & Animated Beam Angle
+            testVarVal: 7,
+            currentBeamAngle: 0,
+            targetBeamAngle: 0,
+
+            lastCopyText: ''
+        };
+
+        const THEME = {
+            purple: '#a329ff',
+            purpleGlow: 'rgba(163, 41, 255, 0.5)',
+            cyan: '#5edcff',
+            cyanGlow: 'rgba(94, 220, 255, 0.5)',
+            emerald: '#34d399',
+            rose: '#fb7185',
+            gridMinor: 'rgba(255, 255, 255, 0.04)',
+            gridMajor: 'rgba(255, 255, 255, 0.11)',
+            axisColor: 'rgba(226, 232, 240, 0.45)'
+        };
+
+        /* ==========================================================================
+           5. STEP-BY-STEP ALGEBRAIC SOLVERS (SINGLE VARIABLE & 2×2 SYSTEM)
+           ========================================================================== */
+        function renderStepCards(stepsArray, plainTextSummary) {
+            const listEl = document.getElementById('stepsList');
+            listEl.innerHTML = '';
+
+            stepsArray.forEach((step, idx) => {
+                const card = document.createElement('div');
+                card.className = 'step-card flex flex-col gap-1';
+                card.innerHTML = `
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-[10px] font-extrabold uppercase tracking-wider text-cyan-300">
+                            Step ${idx + 1}: ${step.title}
+                        </span>
+                    </div>
+                    <div class="font-mono text-xs font-bold text-white leading-snug break-words">${step.math}</div>
+                    ${step.note ? `<div class="text-[10.5px] text-slate-300 leading-tight">${step.note}</div>` : ''}
+                `;
+                listEl.appendChild(card);
+            });
+
+            state.lastCopyText = plainTextSummary;
+        }
+
+        function showError(msg) {
+            const errBox = document.getElementById('errorAlert');
+            const errText = document.getElementById('errorAlertText');
+            errText.textContent = msg;
+            errBox.classList.remove('hidden');
+            document.getElementById('answerCard').classList.add('hidden');
+            document.getElementById('stepsList').innerHTML = '';
+            state.lastCopyText = '';
+        }
+
+        function clearError() {
+            document.getElementById('errorAlert').classList.add('hidden');
+            document.getElementById('answerCard').classList.remove('hidden');
+        }
+
+        function solveSingleVariable() {
+            const rawEq = document.getElementById('singleEqInput').value;
+            try {
+                if (!rawEq || !rawEq.trim()) {
+                    throw new Error("Please enter a linear equation containing '=' (e.g., 3(2x - 4) + 5 = 4x + 7).");
+                }
+                const parts = rawEq.split('=');
+                if (parts.length !== 2) {
+                    throw new Error("An equation must contain exactly one '=' sign separating Left-Hand Side and Right-Hand Side.");
+                }
+                if (!parts[0].trim() || !parts[1].trim()) {
+                    throw new Error("Both sides of the '=' sign must contain valid expressions.");
+                }
+
+                const lhsParsed = parseSingleVarLinear(parts[0], null);
+                const rhsParsed = parseSingleVarLinear(parts[1], lhsParsed.varName);
+                const v = lhsParsed.varName || rhsParsed.varName || 'x';
+
+                if (!lhsParsed.varName && !rhsParsed.varName) {
+                    throw new Error("Equation must contain at least one variable (such as x, n, or t).");
+                }
+
+                const m1 = lhsParsed.m;
+                const c1 = lhsParsed.c;
+                const m2 = rhsParsed.m;
+                const c2 = rhsParsed.c;
+
+                const simplifiedEq = `${formatSingleLinear(m1, c1, v)} = ${formatSingleLinear(m2, c2, v)}`;
+                const steps = [];
+
+                // Step 1: Original Equation
+                steps.push({
+                    title: 'Original Equation',
+                    math: `${parts[0].trim()} = ${parts[1].trim()}`,
+                    note: `Solve for the linear variable "${v}".`
+                });
+
+                // Step 2: Simplify Both Sides (Distribute & Combine Like Terms)
+                const hasParensOrMultiTerms = rawEq.includes('(') || rawEq.includes('/');
+                steps.push({
+                    title: 'Simplify Left & Right Sides',
+                    math: simplifiedEq,
+                    note: hasParensOrMultiTerms
+                        ? 'Distribute parentheses, evaluate fractions, and combine like terms on each side.'
+                        : 'Combine variable and constant terms on each side into standard linear form.'
+                });
+
+                // Check if fractional coefficients exist -> show LCD clearing step
+                const lcd = Fraction.lcm(
+                    Fraction.lcm(m1.den, c1.den),
+                    Fraction.lcm(m2.den, c2.den)
+                );
+
+                let workM1 = m1, workC1 = c1, workM2 = m2, workC2 = c2;
+                if (lcd > 1) {
+                    const lcdFrac = new Fraction(lcd, 1);
+                    workM1 = m1.mul(lcdFrac);
+                    workC1 = c1.mul(lcdFrac);
+                    workM2 = m2.mul(lcdFrac);
+                    workC2 = c2.mul(lcdFrac);
+                    steps.push({
+                        title: `Clear Denominators (Multiply by LCD = ${lcd})`,
+                        math: `${formatSingleLinear(workM1, workC1, v)} = ${formatSingleLinear(workM2, workC2, v)}`,
+                        note: `Multiply every term on both sides by ${lcd} to eliminate fractions.`
+                    });
+                }
+
+                // Step 3: Collect Variable Terms on Left Side
+                const netM = workM1.sub(workM2);
+                if (!workM2.isZero()) {
+                    const opText = workM2.num > 0
+                        ? `Subtract ${formatSingleLinear(workM2, ZERO, v)} from both sides.`
+                        : `Add ${formatSingleLinear(workM2.neg(), ZERO, v)} to both sides.`;
+                    steps.push({
+                        title: `Collect ${v}-Terms on One Side`,
+                        math: `${formatSingleLinear(netM, workC1, v)} = ${workC2.toString()}`,
+                        note: opText
+                    });
+                }
+
+                // Step 4: Isolate Variable Term (Move Constants to Right Side)
+                const netC = workC2.sub(workC1);
+                if (!workC1.isZero()) {
+                    const opText = workC1.num > 0
+                        ? `Subtract ${workC1.toString()} from both sides.`
+                        : `Add ${workC1.neg().toString()} to both sides.`;
+                    steps.push({
+                        title: 'Isolate the Variable Term',
+                        math: `${formatSingleLinear(netM, ZERO, v)} = ${netC.toString()}`,
+                        note: opText
+                    });
+                }
+
+                // Step 5: Divide / Classify Outcome
+                const classBadge = document.getElementById('classificationBadge');
+                const exactEl = document.getElementById('exactSolutionText');
+                const approxEl = document.getElementById('decimalApproxText');
+                const verifyEl = document.getElementById('verifyBadge');
+
+                let status = 'unique';
+                let xSol = null;
+                let yIntersect = null;
+
+                if (netM.isZero()) {
+                    if (netC.isZero()) {
+                        status = 'infinite';
+                        steps.push({
+                            title: 'Evaluate Resulting Identity',
+                            math: `0 = 0  (Always True)`,
+                            note: `Both sides simplify to the exact same expression (${formatSingleLinear(m1, c1, v)}). Every real number is a solution.`
+                        });
+                        classBadge.textContent = 'Infinitely Many Solutions (Identity)';
+                        classBadge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-cyan-500/20 text-cyan-300 border border-cyan-400/40';
+                        exactEl.textContent = `All Real Numbers (ℝ)`;
+                        approxEl.textContent = `Identity: LHS ≡ RHS for every ${v}`;
+                        verifyEl.textContent = `Identity Verified ✓`;
+                        verifyEl.className = 'px-2.5 py-1 rounded-lg text-[10px] font-mono font-bold bg-cyan-500/15 text-cyan-300 border border-cyan-400/30 flex-shrink-0';
+                    } else {
+                        status = 'none';
+                        steps.push({
+                            title: 'Evaluate Resulting Contradiction',
+                            math: `0 = ${netC.toString()}  (False Statement)`,
+                            note: `The variable cancels out leaving a false statement. No value of ${v} can make LHS equal RHS.`
+                        });
+                        classBadge.textContent = 'No Solution (Inconsistent)';
+                        classBadge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-rose-500/20 text-rose-300 border border-rose-400/40';
+                        exactEl.textContent = `No Solution (∅)`;
+                        approxEl.textContent = `Parallel lines never intersect`;
+                        verifyEl.textContent = `Inconsistent ✕`;
+                        verifyEl.className = 'px-2.5 py-1 rounded-lg text-[10px] font-mono font-bold bg-rose-500/15 text-rose-300 border border-rose-400/30 flex-shrink-0';
+                    }
+                } else {
+                    status = 'unique';
+                    xSol = netC.div(netM);
+                    yIntersect = m1.mul(xSol).add(c1);
+                    const rhsCheck = m2.mul(xSol).add(c2);
+
+                    if (!netM.equals(ONE)) {
+                        steps.push({
+                            title: `Divide Both Sides by ${netM.toString()}`,
+                            math: `${v} = ${netC.toString()} / ${netM.toString()}  →  ${v} = ${xSol.toString()}`,
+                            note: netM.den > 1
+                                ? `Multiply both sides by the reciprocal ${netM.den}/${netM.num} and reduce.`
+                                : `Divide both sides by ${netM.toString()} and simplify to lowest terms.`
+                        });
+                    }
+
+                    // Step 6: Plug-in Verification Check
+                    steps.push({
+                        title: 'Plug-In Verification Check',
+                        math: `LHS(${xSol.toString()}) = ${yIntersect.toString()}   |   RHS(${xSol.toString()}) = ${rhsCheck.toString()}`,
+                        note: `Substituting ${v} = ${xSol.toString()} into both sides yields ${yIntersect.toString()} = ${rhsCheck.toString()} ✓`
+                    });
+
+                    classBadge.textContent = 'Unique Solution';
+                    classBadge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-400/40';
+                    exactEl.textContent = `${v} = ${xSol.toString()}`;
+                    approxEl.textContent = xSol.toMixedOrDecimalNote();
+                    verifyEl.textContent = `LHS = RHS = ${yIntersect.toString()} ✓`;
+                    verifyEl.className = 'px-2.5 py-1 rounded-lg text-[10px] font-mono font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-400/30 flex-shrink-0';
+                }
+
+                clearError();
+                state.singleResult = {
+                    varName: v,
+                    m1, c1, m2, c2,
+                    status,
+                    xSol,
+                    yIntersect
+                };
+
+                // Update Legend & Balance Scale Controls
+                document.getElementById('legendLine1').textContent = `y = ${formatSingleLinear(m1, c1, 'x')} (LHS)`;
+                document.getElementById('legendLine2').textContent = `y = ${formatSingleLinear(m2, c2, 'x')} (RHS)`;
+                document.getElementById('scaleVarName').textContent = v;
+
+                const centerVal = xSol ? Math.round(xSol.toFloat() * 10) / 10 : 0;
+                const slider = document.getElementById('scaleTestSlider');
+                slider.min = Math.floor(centerVal - 15);
+                slider.max = Math.ceil(centerVal + 15);
+                slider.value = centerVal;
+                state.testVarVal = centerVal;
+                updateBalanceScaleReadout();
+
+                // Center camera smoothly on intersection if unique
+                if (status === 'unique') {
+                    state.camX = xSol.toFloat();
+                    state.camY = yIntersect.toFloat();
+                } else {
+                    state.camX = 0;
+                    state.camY = c1.toFloat();
+                }
+
+                const plainText = steps.map((s, i) => `Step ${i + 1}: ${s.title}\n  ${s.math}\n  (${s.note})`).join('\n\n');
+                renderStepCards(steps, plainText);
+                draw();
+            } catch (err) {
+                state.singleResult = null;
+                showError(err.message);
+                draw();
+            }
+        }
+
+        function solveSystemEquations() {
+            const raw1 = document.getElementById('sysEq1Input').value;
+            const raw2 = document.getElementById('sysEq2Input').value;
+
+            try {
+                if (!raw1.trim() || !raw2.trim()) {
+                    throw new Error("Please enter both Equation 1 and Equation 2.");
+                }
+                const p1 = raw1.split('=');
+                const p2 = raw2.split('=');
+                if (p1.length !== 2 || p2.length !== 2 || !p1[0].trim() || !p1[1].trim() || !p2[0].trim() || !p2[1].trim()) {
+                    throw new Error("Each equation in the system must contain exactly one '=' sign with valid expressions on both sides.");
+                }
+
+                const l1 = parseTwoVarLinear(p1[0]);
+                const r1 = parseTwoVarLinear(p1[1]);
+                const l2 = parseTwoVarLinear(p2[0]);
+                const r2 = parseTwoVarLinear(p2[1]);
+
+                // Convert to Standard Form: A*x + B*y = C
+                const A1 = l1.a.sub(r1.a);
+                const B1 = l1.b.sub(r1.b);
+                const C1 = r1.c.sub(l1.c);
+
+                const A2 = l2.a.sub(r2.a);
+                const B2 = l2.b.sub(r2.b);
+                const C2 = r2.c.sub(l2.c);
+
+                if (A1.isZero() && B1.isZero()) throw new Error("Equation 1 has no x or y variable terms.");
+                if (A2.isZero() && B2.isZero()) throw new Error("Equation 2 has no x or y variable terms.");
+
+                const std1 = formatStandardTwoVar(A1, B1, C1);
+                const std2 = formatStandardTwoVar(A2, B2, C2);
+
+                const steps = [];
+                steps.push({
+                    title: 'Original System of Equations',
+                    math: `(1) ${raw1.trim()}\n(2) ${raw2.trim()}`,
+                    note: 'Find ordered pair (x, y) satisfying both linear equations simultaneously.'
+                });
+
+                steps.push({
+                    title: 'Rewrite Both Equations in Standard Form (Ax + By = C)',
+                    math: `(1) ${std1}\n(2) ${std2}`,
+                    note: 'Group x and y terms on the left and constants on the right.'
+                });
+
+                // Determinant D = A1*B2 - A2*B1
+                const D = A1.mul(B2).sub(A2.mul(B1));
+                const Dx = C1.mul(B2).sub(C2.mul(B1));
+                const Dy = A1.mul(C2).sub(A2.mul(C1));
+
+                const classBadge = document.getElementById('classificationBadge');
+                const exactEl = document.getElementById('exactSolutionText');
+                const approxEl = document.getElementById('decimalApproxText');
+                const verifyEl = document.getElementById('verifyBadge');
+
+                let status = 'unique';
+                let xSol = null;
+                let ySol = null;
+
+                if (D.isZero()) {
+                    if (Dx.isZero() && Dy.isZero()) {
+                        status = 'infinite';
+                        steps.push({
+                            title: 'Elimination / Determinant Check (D = 0)',
+                            math: `D = (${A1.toString()})(${B2.toString()}) - (${A2.toString()})(${B1.toString()}) = 0,  0 = 0`,
+                            note: 'Both equations represent the exact same line (coincident lines). Infinitely many ordered pairs satisfy the system.'
+                        });
+                        classBadge.textContent = 'Infinitely Many Solutions (Coincident)';
+                        classBadge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-cyan-500/20 text-cyan-300 border border-cyan-400/40';
+                        exactEl.textContent = `Infinitely Many (x, y)`;
+                        approxEl.textContent = `Dependent system: both equations graph the same line`;
+                        verifyEl.textContent = `Coincident Lines ✓`;
+                        verifyEl.className = 'px-2.5 py-1 rounded-lg text-[10px] font-mono font-bold bg-cyan-500/15 text-cyan-300 border border-cyan-400/30 flex-shrink-0';
+                    } else {
+                        status = 'none';
+                        steps.push({
+                            title: 'Elimination / Determinant Check (D = 0)',
+                            math: `D = (${A1.toString()})(${B2.toString()}) - (${A2.toString()})(${B1.toString()}) = 0  (Contradiction)`,
+                            note: 'The two equations have identical slopes but different intercepts (parallel lines). They never intersect.'
+                        });
+                        classBadge.textContent = 'No Solution (Parallel Lines)';
+                        classBadge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-rose-500/20 text-rose-300 border border-rose-400/40';
+                        exactEl.textContent = `No Solution (∅)`;
+                        approxEl.textContent = `Inconsistent system: parallel lines never intersect`;
+                        verifyEl.textContent = `Parallel Lines ✕`;
+                        verifyEl.className = 'px-2.5 py-1 rounded-lg text-[10px] font-mono font-bold bg-rose-500/15 text-rose-300 border border-rose-400/30 flex-shrink-0';
+                    }
+                } else {
+                    status = 'unique';
+                    xSol = Dx.div(D);
+                    ySol = Dy.div(D);
+
+                    steps.push({
+                        title: 'Eliminate Variable & Compute Determinants',
+                        math: `D = ${D.toString()},   Dₓ = ${Dx.toString()},   Dᵧ = ${Dy.toString()}`,
+                        note: `Eliminating y gives (${D.toString()})x = ${Dx.toString()}; eliminating x gives (${D.toString()})y = ${Dy.toString()}.`
+                    });
+
+                    steps.push({
+                        title: 'Solve for Exact Values of x and y',
+                        math: `x = ${Dx.toString()} / ${D.toString()} = ${xSol.toString()}   |   y = ${Dy.toString()} / ${D.toString()} = ${ySol.toString()}`,
+                        note: 'Reduce both rational coordinates to lowest terms.'
+                    });
+
+                    const chk1 = A1.mul(xSol).add(B1.mul(ySol));
+                    const chk2 = A2.mul(xSol).add(B2.mul(ySol));
+                    steps.push({
+                        title: 'Plug-In Verification Check in Both Equations',
+                        math: `Eq 1: ${chk1.toString()} = ${C1.toString()} ✓   |   Eq 2: ${chk2.toString()} = ${C2.toString()} ✓`,
+                        note: `Ordered pair (${xSol.toString()}, ${ySol.toString()}) satisfies both equations simultaneously.`
+                    });
+
+                    classBadge.textContent = 'Unique Intersection';
+                    classBadge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-400/40';
+                    exactEl.textContent = `(x, y) = (${xSol.toString()}, ${ySol.toString()})`;
+                    const xDec = xSol.den === 1 ? xSol.toString() : xSol.toFloat().toFixed(3).replace(/\.?0+$/, '');
+                    const yDec = ySol.den === 1 ? ySol.toString() : ySol.toFloat().toFixed(3).replace(/\.?0+$/, '');
+                    approxEl.textContent = (xSol.den === 1 && ySol.den === 1)
+                        ? 'Exact integer coordinates'
+                        : `Decimal ≈ (${xDec}, ${yDec})`;
+                    verifyEl.textContent = `Both Eqs Verified ✓`;
+                    verifyEl.className = 'px-2.5 py-1 rounded-lg text-[10px] font-mono font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-400/30 flex-shrink-0';
+                }
+
+                clearError();
+                state.systemResult = { A1, B1, C1, A2, B2, C2, status, xSol, ySol };
+
+                document.getElementById('legendLine1').textContent = `Line 1: ${std1}`;
+                document.getElementById('legendLine2').textContent = `Line 2: ${std2}`;
+
+                if (status === 'unique') {
+                    state.camX = xSol.toFloat();
+                    state.camY = ySol.toFloat();
+                } else {
+                    state.camX = 0;
+                    state.camY = 0;
+                }
+
+                const plainText = steps.map((s, i) => `Step ${i + 1}: ${s.title}\n  ${s.math}\n  (${s.note})`).join('\n\n');
+                renderStepCards(steps, plainText);
+                draw();
+            } catch (err) {
+                state.systemResult = null;
+                showError(err.message);
+                draw();
+            }
+        }
+
+        function runSolver() {
+            if (state.mode === 'single') solveSingleVariable();
+            else solveSystemEquations();
+        }
+
+        /* ==========================================================================
+           6. BALANCE SCALE READOUT & SMOOTH BEAM TILT ANIMATION
+           ========================================================================== */
+        let scaleAnimId = null;
+        function startBeamAnimation() {
+            if (scaleAnimId) cancelAnimationFrame(scaleAnimId);
+            function step() {
+                const diff = state.targetBeamAngle - state.currentBeamAngle;
+                if (Math.abs(diff) < 0.002) {
+                    state.currentBeamAngle = state.targetBeamAngle;
+                    draw();
+                    scaleAnimId = null;
+                    return;
+                }
+                state.currentBeamAngle += diff * 0.16;
+                draw();
+                scaleAnimId = requestAnimationFrame(step);
+            }
+            scaleAnimId = requestAnimationFrame(step);
+        }
+
+        function updateBalanceScaleReadout() {
+            const res = state.singleResult;
+            if (!res) return;
+            const xVal = state.testVarVal;
+            const v = res.varName;
+            const lhsVal = res.m1.toFloat() * xVal + res.c1.toFloat();
+            const rhsVal = res.m2.toFloat() * xVal + res.c2.toFloat();
+
+            const fmt = (n) => (Math.round(n * 1000) / 1000).toString();
+            document.getElementById('scaleTestValLabel').textContent = `${v} = ${fmt(xVal)}`;
+            document.getElementById('scaleLhsVal').textContent = fmt(lhsVal);
+            document.getElementById('scaleRhsVal').textContent = fmt(rhsVal);
+
+            // Heavier side tilts downward: if RHS > LHS, right side goes down (+angle); if LHS > RHS, left side goes down (-angle)
+            const diff = rhsVal - lhsVal;
+            const maxTiltRad = 0.24; // ~13.7 degrees max beam tilt
+            state.targetBeamAngle = Math.abs(diff) < 1e-6
+                ? 0
+                : Math.max(-maxTiltRad, Math.min(maxTiltRad, Math.atan(diff * 0.08) * (maxTiltRad / (Math.PI / 2))));
+            startBeamAnimation();
+        }
+
+        /* ==========================================================================
+           7. INTERACTIVE HTML5 CANVAS RENDERER (GRAPH VIEW & BALANCE SCALE VIEW)
+           ========================================================================== */
+        const canvas = document.getElementById('solverCanvas');
+        const canvasContainer = document.getElementById('canvasContainer');
+        const ctx = canvas.getContext('2d');
+        const tooltip = document.getElementById('tooltip');
+
+        function resizeCanvas() {
+            const width = canvasContainer.clientWidth;
+            const height = canvasContainer.clientHeight;
+            if (canvas.width !== width || canvas.height !== height) {
+                canvas.width = width;
+                canvas.height = height;
+                draw();
+            }
+        }
+
+        const resizeObserver = new ResizeObserver(() => resizeCanvas());
+        resizeObserver.observe(canvasContainer);
+
+        function worldToScreen(wx, wy) {
+            return {
+                x: canvas.width / 2 + (wx - state.camX) * state.scale,
+                y: canvas.height / 2 - (wy - state.camY) * state.scale
+            };
+        }
+
+        function screenToWorld(sx, sy) {
+            return {
+                x: state.camX + (sx - canvas.width / 2) / state.scale,
+                y: state.camY - (sy - canvas.height / 2) / state.scale
+            };
+        }
+
+        function getNiceGridStep(pxPerUnit) {
+            const targetPx = 64;
+            const rawStep = targetPx / pxPerUnit;
+            const pow10 = Math.pow(10, Math.floor(Math.log10(rawStep)));
+            const norm = rawStep / pow10;
+            if (norm < 1.5) return 1 * pow10;
+            if (norm < 3.5) return 2 * pow10;
+            if (norm < 7.5) return 5 * pow10;
+            return 10 * pow10;
+        }
+
+        function drawCartesianPlane() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            const topLeft = screenToWorld(0, 0);
+            const botRight = screenToWorld(canvas.width, canvas.height);
+            const step = getNiceGridStep(state.scale);
+            const minorStep = step / 2;
+
+            // Minor grid lines
+            ctx.save();
+            ctx.strokeStyle = THEME.gridMinor;
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            for (let gx = Math.floor(topLeft.x / minorStep) * minorStep; gx <= botRight.x; gx += minorStep) {
+                const sx = worldToScreen(gx, 0).x;
+                ctx.moveTo(sx, 0);
+                ctx.lineTo(sx, canvas.height);
+            }
+            for (let gy = Math.floor(botRight.y / minorStep) * minorStep; gy <= topLeft.y; gy += minorStep) {
+                const sy = worldToScreen(0, gy).y;
+                ctx.moveTo(0, sy);
+                ctx.lineTo(canvas.width, sy);
+            }
+            ctx.stroke();
+
+            // Major grid lines
+            ctx.strokeStyle = THEME.gridMajor;
+            ctx.beginPath();
+            for (let gx = Math.floor(topLeft.x / step) * step; gx <= botRight.x; gx += step) {
+                const sx = worldToScreen(gx, 0).x;
+                ctx.moveTo(sx, 0);
+                ctx.lineTo(sx, canvas.height);
+            }
+            for (let gy = Math.floor(botRight.y / step) * step; gy <= topLeft.y; gy += step) {
+                const sy = worldToScreen(0, gy).y;
+                ctx.moveTo(0, sy);
+                ctx.lineTo(canvas.width, sy);
+            }
+            ctx.stroke();
+
+            // X and Y Axes
+            const origin = worldToScreen(0, 0);
+            ctx.strokeStyle = THEME.axisColor;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            if (origin.y >= 0 && origin.y <= canvas.height) {
+                ctx.moveTo(0, origin.y);
+                ctx.lineTo(canvas.width, origin.y);
+            }
+            if (origin.x >= 0 && origin.x <= canvas.width) {
+                ctx.moveTo(origin.x, 0);
+                ctx.lineTo(origin.x, canvas.height);
+            }
+            ctx.stroke();
+
+            // Axis Tick Numbers
+            ctx.font = '500 10px "JetBrains Mono", monospace';
+            ctx.fillStyle = 'rgba(148, 163, 184, 0.78)';
+            const labelY = Math.min(canvas.height - 14, Math.max(16, origin.y + 14));
+            const labelX = Math.min(canvas.width - 24, Math.max(24, origin.x - 10));
+
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            for (let gx = Math.floor(topLeft.x / step) * step; gx <= botRight.x; gx += step) {
+                if (Math.abs(gx) < step * 0.01) continue;
+                const sx = worldToScreen(gx, 0).x;
+                const fmtNum = Number(gx.toFixed(4)).toString();
+                ctx.fillText(fmtNum, sx, labelY);
+            }
+
+            ctx.textAlign = 'right';
+            for (let gy = Math.floor(botRight.y / step) * step; gy <= topLeft.y; gy += step) {
+                if (Math.abs(gy) < step * 0.01) continue;
+                const sy = worldToScreen(0, gy).y;
+                const fmtNum = Number(gy.toFixed(4)).toString();
+                ctx.fillText(fmtNum, labelX, sy);
+            }
+            ctx.restore();
+        }
+
+        // Plots general line A*x + B*y = C across the visible viewport
+        function plotGeneralLine(A, B, C, color, glowColor, dashed = false) {
+            if (Math.abs(A) < 1e-10 && Math.abs(B) < 1e-10) return;
+            const topLeft = screenToWorld(0, 0);
+            const botRight = screenToWorld(canvas.width, canvas.height);
+            let p1, p2;
+
+            if (Math.abs(B) > Math.abs(A)) {
+                const xMin = topLeft.x - 1;
+                const xMax = botRight.x + 1;
+                p1 = worldToScreen(xMin, (C - A * xMin) / B);
+                p2 = worldToScreen(xMax, (C - A * xMax) / B);
+            } else {
+                const yMin = botRight.y - 1;
+                const yMax = topLeft.y + 1;
+                p1 = worldToScreen((C - B * yMin) / A, yMin);
+                p2 = worldToScreen((C - B * yMax) / A, yMax);
+            }
+
+            ctx.save();
+            ctx.beginPath();
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 3;
+            ctx.shadowColor = glowColor;
+            ctx.shadowBlur = 12;
+            if (dashed) ctx.setLineDash([8, 6]);
+            ctx.moveTo(p1.x, p1.y);
+            ctx.lineTo(p2.x, p2.y);
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        function drawIntersectionMarker(wx, wy, labelText) {
+            const pt = worldToScreen(wx, wy);
+            const origin = worldToScreen(0, 0);
+
+            ctx.save();
+            // Dashed projections to X and Y axes
+            ctx.beginPath();
+            ctx.setLineDash([5, 5]);
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+            ctx.lineWidth = 1.5;
+            ctx.moveTo(pt.x, pt.y);
+            ctx.lineTo(pt.x, origin.y);
+            ctx.moveTo(pt.x, pt.y);
+            ctx.lineTo(origin.x, pt.y);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            // Outer glowing ring + inner core
+            ctx.beginPath();
+            ctx.arc(pt.x, pt.y, 11, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(94, 220, 255, 0.22)';
+            ctx.fill();
+
+            ctx.beginPath();
+            ctx.arc(pt.x, pt.y, 6, 0, Math.PI * 2);
+            ctx.fillStyle = '#ffffff';
+            ctx.strokeStyle = THEME.cyan;
+            ctx.lineWidth = 2.5;
+            ctx.shadowColor = THEME.cyan;
+            ctx.shadowBlur = 14;
+            ctx.fill();
+            ctx.stroke();
+            ctx.shadowBlur = 0;
+
+            // Coordinate Badge
+            ctx.font = 'bold 11.5px "JetBrains Mono", monospace';
+            const padX = 10;
+            const w = ctx.measureText(labelText).width + padX * 2;
+            const h = 24;
+            const bx = Math.min(canvas.width - w - 12, Math.max(12, pt.x + 14));
+            const by = Math.min(canvas.height - h - 12, Math.max(12, pt.y - 32));
+
+            ctx.fillStyle = 'rgba(5, 8, 22, 0.92)';
+            ctx.strokeStyle = THEME.cyan;
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.roundRect(bx, by, w, h, 8);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#ffffff';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(labelText, bx + w / 2, by + h / 2 + 0.5);
+            ctx.restore();
+        }
+
+        function drawGraphView() {
+            drawCartesianPlane();
+
+            if (state.mode === 'single' && state.singleResult) {
+                const res = state.singleResult;
+                // y = m1*x + c1  =>  -m1*x + 1*y = c1
+                plotGeneralLine(-res.m1.toFloat(), 1, res.c1.toFloat(), THEME.purple, THEME.purpleGlow, false);
+                plotGeneralLine(-res.m2.toFloat(), 1, res.c2.toFloat(), THEME.cyan, THEME.cyanGlow, res.status === 'infinite');
+
+                if (res.status === 'unique') {
+                    const ix = res.xSol.toFloat();
+                    const iy = res.yIntersect.toFloat();
+                    drawIntersectionMarker(ix, iy, `(${res.varName}=${res.xSol.toString()}, y=${res.yIntersect.toString()})`);
+                }
+            } else if (state.mode === 'system' && state.systemResult) {
+                const res = state.systemResult;
+                plotGeneralLine(res.A1.toFloat(), res.B1.toFloat(), res.C1.toFloat(), THEME.purple, THEME.purpleGlow, false);
+                plotGeneralLine(res.A2.toFloat(), res.B2.toFloat(), res.C2.toFloat(), THEME.cyan, THEME.cyanGlow, res.status === 'infinite');
+
+                if (res.status === 'unique') {
+                    const ix = res.xSol.toFloat();
+                    const iy = res.ySol.toFloat();
+                    drawIntersectionMarker(ix, iy, `(${res.xSol.toString()}, ${res.ySol.toString()})`);
+                }
+            }
+        }
+
+        function drawBalanceScaleView() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            const cx = canvas.width / 2;
+            const cy = canvas.height * 0.46;
+            const res = state.singleResult;
+
+            // Subtle radial backdrop aura
+            const isBalanced = Math.abs(state.currentBeamAngle) < 0.008 && res && res.status !== 'none';
+            const auraGrad = ctx.createRadialGradient(cx, cy, 10, cx, cy, Math.min(canvas.width, canvas.height) * 0.45);
+            auraGrad.addColorStop(0, isBalanced ? 'rgba(52, 211, 153, 0.14)' : 'rgba(94, 220, 255, 0.08)');
+            auraGrad.addColorStop(1, 'transparent');
+            ctx.fillStyle = auraGrad;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            const beamHalf = Math.min(canvas.width * 0.32, 230);
+            const pedestalH = Math.min(canvas.height * 0.25, 135);
+            const angle = state.currentBeamAngle;
+
+            ctx.save();
+            // Base Pedestal & Fulcrum Triangle
+            ctx.beginPath();
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+            ctx.lineWidth = 2;
+            ctx.roundRect(cx - 85, cy + pedestalH, 170, 14, 7);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.fillStyle = isBalanced ? 'rgba(52, 211, 153, 0.22)' : 'rgba(94, 220, 255, 0.16)';
+            ctx.strokeStyle = isBalanced ? THEME.emerald : THEME.cyan;
+            ctx.lineWidth = 2.5;
+            ctx.moveTo(cx, cy);
+            ctx.lineTo(cx - 26, cy + pedestalH);
+            ctx.lineTo(cx + 26, cy + pedestalH);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            // Beam Endpoints
+            const leftTip = {
+                x: cx - Math.cos(angle) * beamHalf,
+                y: cy - Math.sin(angle) * beamHalf
+            };
+            const rightTip = {
+                x: cx + Math.cos(angle) * beamHalf,
+                y: cy + Math.sin(angle) * beamHalf
+            };
+
+            // Main Balance Beam
+            ctx.beginPath();
+            ctx.strokeStyle = isBalanced ? THEME.emerald : '#e2e8f0';
+            ctx.lineWidth = 6;
+            ctx.lineCap = 'round';
+            ctx.shadowColor = isBalanced ? 'rgba(52, 211, 153, 0.6)' : 'rgba(94, 220, 255, 0.35)';
+            ctx.shadowBlur = 16;
+            ctx.moveTo(leftTip.x, leftTip.y);
+            ctx.lineTo(rightTip.x, rightTip.y);
+            ctx.stroke();
+            ctx.shadowBlur = 0;
+
+            // Center Pivot Pin
+            ctx.beginPath();
+            ctx.arc(cx, cy, 8, 0, Math.PI * 2);
+            ctx.fillStyle = '#050816';
+            ctx.strokeStyle = isBalanced ? THEME.emerald : THEME.cyan;
+            ctx.lineWidth = 3;
+            ctx.fill();
+            ctx.stroke();
+
+            // Helper to draw hanging pan + weight block
+            const drawPan = (tip, exprLabel, numValStr, accentColor, glowColor) => {
+                const chainDrop = 58;
+                const panW = 128;
+                const boxH = 54;
+
+                // Suspension chains
+                ctx.beginPath();
+                ctx.strokeStyle = 'rgba(226, 232, 240, 0.45)';
+                ctx.lineWidth = 1.8;
+                ctx.moveTo(tip.x, tip.y);
+                ctx.lineTo(tip.x - panW * 0.42, tip.y + chainDrop);
+                ctx.moveTo(tip.x, tip.y);
+                ctx.lineTo(tip.x + panW * 0.42, tip.y + chainDrop);
+                ctx.stroke();
+
+                // Pan Tray
+                ctx.beginPath();
+                ctx.strokeStyle = accentColor;
+                ctx.lineWidth = 3.5;
+                ctx.shadowColor = glowColor;
+                ctx.shadowBlur = 10;
+                ctx.moveTo(tip.x - panW * 0.5, tip.y + chainDrop);
+                ctx.lineTo(tip.x + panW * 0.5, tip.y + chainDrop);
+                ctx.stroke();
+                ctx.shadowBlur = 0;
+
+                // Weight Block sitting on tray
+                const bx = tip.x - panW * 0.44;
+                const by = tip.y + chainDrop - boxH - 2;
+                const bw = panW * 0.88;
+
+                ctx.fillStyle = 'rgba(5, 8, 22, 0.88)';
+                ctx.strokeStyle = accentColor;
+                ctx.lineWidth = 1.6;
+                ctx.beginPath();
+                ctx.roundRect(bx, by, bw, boxH, 10);
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.fillStyle = accentColor;
+                ctx.font = 'bold 10.5px "JetBrains Mono", monospace';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(exprLabel, tip.x, by + 17);
+
+                ctx.fillStyle = '#ffffff';
+                ctx.font = 'extrabold 14px "JetBrains Mono", monospace';
+                ctx.fillText(numValStr, tip.x, by + 37);
+            };
+
+            if (res) {
+                const v = res.varName;
+                const xVal = state.testVarVal;
+                const lhsNum = Math.round((res.m1.toFloat() * xVal + res.c1.toFloat()) * 1000) / 1000;
+                const rhsNum = Math.round((res.m2.toFloat() * xVal + res.c2.toFloat()) * 1000) / 1000;
+                const lhsExpr = formatSingleLinear(res.m1, res.c1, v);
+                const rhsExpr = formatSingleLinear(res.m2, res.c2, v);
+
+                drawPan(leftTip, lhsExpr, `${lhsNum}`, THEME.purple, THEME.purpleGlow);
+                drawPan(rightTip, rhsExpr, `${rhsNum}`, THEME.cyan, THEME.cyanGlow);
+
+                // Status Banner above scale
+                const statusText = isBalanced
+                    ? `EQUILIBRIUM BALANCED: LHS = RHS = ${lhsNum}`
+                    : (lhsNum > rhsNum ? `LEFT SIDE HEAVIER (${lhsNum} > ${rhsNum})` : `RIGHT SIDE HEAVIER (${lhsNum} < ${rhsNum})`);
+                ctx.font = 'bold 11.5px "JetBrains Mono", monospace';
+                const sw = ctx.measureText(statusText).width + 24;
+                ctx.fillStyle = 'rgba(5, 8, 22, 0.85)';
+                ctx.strokeStyle = isBalanced ? THEME.emerald : 'rgba(255, 255, 255, 0.2)';
+                ctx.lineWidth = 1.2;
+                ctx.beginPath();
+                ctx.roundRect(cx - sw / 2, cy - 115, sw, 26, 13);
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.fillStyle = isBalanced ? THEME.emerald : '#e2e8f0';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(statusText, cx, cy - 102);
+            } else {
+                drawPan(leftTip, 'LHS', '?', THEME.purple, THEME.purpleGlow);
+                drawPan(rightTip, 'RHS', '?', THEME.cyan, THEME.cyanGlow);
+            }
+
+            ctx.restore();
+        }
+
+        function draw() {
+            if (state.mode === 'single' && state.canvasView === 'scale') {
+                drawBalanceScaleView();
+            } else {
+                drawGraphView();
+            }
+        }
+
+        /* ==========================================================================
+           8. CANVAS PANNING, ZOOMING & COORDINATE HOVER TOOLTIP
+           ========================================================================== */
+        function getCanvasPos(e) {
+            const rect = canvas.getBoundingClientRect();
+            if (e.touches && e.touches.length > 0) {
+                return { x: e.touches[0].clientX - rect.left, y: e.touches[0].clientY - rect.top };
+            }
+            return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+        }
+
+        window.addEventListener('keydown', (e) => {
+            if (e.code === 'Space' && document.activeElement.tagName !== 'INPUT') {
+                state.spacePressed = true;
+                canvas.style.cursor = 'grab';
+            }
+        });
+        window.addEventListener('keyup', (e) => {
+            if (e.code === 'Space') {
+                state.spacePressed = false;
+                if (!state.isDragging) canvas.style.cursor = 'crosshair';
+            }
+        });
+
+        canvas.addEventListener('mousedown', (e) => {
+            if (state.mode === 'single' && state.canvasView === 'scale') return;
+            const pos = getCanvasPos(e);
+            state.isDragging = true;
+            state.dragStart = { x: pos.x, y: pos.y };
+            canvas.style.cursor = 'grabbing';
+        });
+
+        canvas.addEventListener('mousemove', (e) => {
+            const pos = getCanvasPos(e);
+            if (state.mode === 'single' && state.canvasView === 'scale') {
+                tooltip.style.opacity = 0;
+                return;
+            }
+
+            if (state.isDragging) {
+                const dx = pos.x - state.dragStart.x;
+                const dy = pos.y - state.dragStart.y;
+                state.camX -= dx / state.scale;
+                state.camY += dy / state.scale;
+                state.dragStart = { x: pos.x, y: pos.y };
+                tooltip.style.opacity = 0;
+                draw();
+                return;
+            }
+
+            const world = screenToWorld(pos.x, pos.y);
+            tooltip.style.left = (e.clientX + 14) + 'px';
+            tooltip.style.top = (e.clientY + 14) + 'px';
+            tooltip.textContent = `(${world.x.toFixed(2)}, ${world.y.toFixed(2)})`;
+            tooltip.style.opacity = 1;
+            canvas.style.cursor = state.spacePressed ? 'grab' : 'crosshair';
+        });
+
+        canvas.addEventListener('mouseup', () => {
+            state.isDragging = false;
+            canvas.style.cursor = state.spacePressed ? 'grab' : 'crosshair';
+        });
+
+        canvas.addEventListener('mouseleave', () => {
+            state.isDragging = false;
+            tooltip.style.opacity = 0;
+        });
+
+        canvas.addEventListener('wheel', (e) => {
+            if (state.mode === 'single' && state.canvasView === 'scale') return;
+            e.preventDefault();
+            const pos = getCanvasPos(e);
+            const before = screenToWorld(pos.x, pos.y);
+            const factor = e.deltaY > 0 ? 0.88 : 1.14;
+            state.scale = Math.max(8, Math.min(260, state.scale * factor));
+            const after = screenToWorld(pos.x, pos.y);
+            state.camX += (before.x - after.x);
+            state.camY += (before.y - after.y);
+            draw();
+        }, { passive: false });
+
+        /* ==========================================================================
+           9. UI MODE / VIEW SWITCHERS & EVENT LISTENERS
+           ========================================================================== */
+        function setMode(newMode) {
+            state.mode = newMode;
+            const singleBtn = document.getElementById('modeSingleBtn');
+            const systemBtn = document.getElementById('modeSystemBtn');
+            const singleSec = document.getElementById('singleInputSection');
+            const systemSec = document.getElementById('systemInputSection');
+            const viewWrap = document.getElementById('viewSwitcherWrap');
+
+            if (newMode === 'single') {
+                singleBtn.className = 'mode-btn px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all bg-cyan-500/30 border border-cyan-400 text-white';
+                systemBtn.className = 'mode-btn px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all text-slate-300 hover:text-white border border-transparent';
+                singleSec.classList.remove('hidden');
+                singleSec.classList.add('flex');
+                systemSec.classList.add('hidden');
+                systemSec.classList.remove('flex');
+                viewWrap.classList.remove('hidden');
+                viewWrap.classList.add('flex');
+                setCanvasView(state.canvasView);
+            } else {
+                systemBtn.className = 'mode-btn px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all bg-cyan-500/30 border border-cyan-400 text-white';
+                singleBtn.className = 'mode-btn px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all text-slate-300 hover:text-white border border-transparent';
+                systemSec.classList.remove('hidden');
+                systemSec.classList.add('flex');
+                singleSec.classList.add('hidden');
+                singleSec.classList.remove('flex');
+                viewWrap.classList.add('hidden');
+                viewWrap.classList.remove('flex');
+                setCanvasView('graph');
+            }
+            runSolver();
+        }
+
+        function setCanvasView(viewName) {
+            state.canvasView = viewName;
+            const gBtn = document.getElementById('viewGraphBtn');
+            const sBtn = document.getElementById('viewScaleBtn');
+            const scaleBar = document.getElementById('scaleOverlayBar');
+            const graphLeg = document.getElementById('graphLegend');
+            const hintPill = document.getElementById('canvasHintPill');
+            const badge = document.getElementById('canvasModeBadge');
+
+            if (viewName === 'scale' && state.mode === 'single') {
+                sBtn.className = 'px-2.5 py-1 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all bg-purple-500/30 border border-purple-400 text-purple-100';
+                gBtn.className = 'px-2.5 py-1 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all text-slate-300 hover:text-white border border-transparent';
+                scaleBar.classList.remove('hidden');
+                scaleBar.classList.add('flex');
+                graphLeg.classList.add('hidden');
+                hintPill.classList.add('hidden');
+                badge.innerHTML = '<i class="fa-solid fa-scale-balanced"></i> Interactive Balance Scale';
+                updateBalanceScaleReadout();
+            } else {
+                gBtn.className = 'px-2.5 py-1 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all bg-purple-500/30 border border-purple-400 text-purple-100';
+                sBtn.className = 'px-2.5 py-1 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all text-slate-300 hover:text-white border border-transparent';
+                scaleBar.classList.add('hidden');
+                scaleBar.classList.remove('flex');
+                graphLeg.classList.remove('hidden');
+                hintPill.classList.remove('hidden');
+                badge.innerHTML = '<i class="fa-solid fa-chart-line"></i> Graphical Intersection View';
+            }
+            draw();
+        }
+
+        function copyFullSolution() {
+            if (!state.lastCopyText) {
+                showToast("Nothing to copy.");
+                return;
+            }
+            try {
+                const textArea = document.createElement("textarea");
+                textArea.value = state.lastCopyText;
+                textArea.style.position = "fixed";
+                textArea.style.opacity = "0";
+                document.body.appendChild(textArea);
+                textArea.focus();
+                textArea.select();
+                document.execCommand('copy');
+                document.body.removeChild(textArea);
+                showToast("Step-by-step solution copied to clipboard!");
+            } catch (err) {
+                showToast("Copy failed.");
+            }
+        }
+
+        // Mode & View Switchers
+        document.getElementById('modeSingleBtn').addEventListener('click', () => setMode('single'));
+        document.getElementById('modeSystemBtn').addEventListener('click', () => setMode('system'));
+        document.getElementById('viewGraphBtn').addEventListener('click', () => setCanvasView('graph'));
+        document.getElementById('viewScaleBtn').addEventListener('click', () => setCanvasView('scale'));
+
+        // Single-Variable Input & Buttons
+        const singleInput = document.getElementById('singleEqInput');
+        singleInput.addEventListener('input', solveSingleVariable);
+        singleInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') solveSingleVariable(); });
+        document.getElementById('singleSolveBtn').addEventListener('click', solveSingleVariable);
+        document.getElementById('singleClearBtn').addEventListener('click', () => {
+            singleInput.value = '';
+            singleInput.focus();
+            solveSingleVariable();
+        });
+
+        document.querySelectorAll('.single-ex-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                singleInput.value = btn.getAttribute('data-single-ex');
+                solveSingleVariable();
+            });
+        });
+
+        // 2×2 System Input & Buttons
+        const sysEq1 = document.getElementById('sysEq1Input');
+        const sysEq2 = document.getElementById('sysEq2Input');
+        sysEq1.addEventListener('input', solveSystemEquations);
+        sysEq2.addEventListener('input', solveSystemEquations);
+        sysEq1.addEventListener('keydown', (e) => { if (e.key === 'Enter') solveSystemEquations(); });
+        sysEq2.addEventListener('keydown', (e) => { if (e.key === 'Enter') solveSystemEquations(); });
+        document.getElementById('sysSolveBtn').addEventListener('click', solveSystemEquations);
+        document.getElementById('sysClearBtn').addEventListener('click', () => {
+            sysEq1.value = '';
+            sysEq2.value = '';
+            sysEq1.focus();
+            solveSystemEquations();
+        });
+
+        document.querySelectorAll('.sys-ex-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                sysEq1.value = btn.getAttribute('data-sys-e1');
+                sysEq2.value = btn.getAttribute('data-sys-e2');
+                solveSystemEquations();
+            });
+        });
+
+        // Balance Scale Interactive Controls
+        document.getElementById('scaleTestSlider').addEventListener('input', (e) => {
+            state.testVarVal = parseFloat(e.target.value);
+            updateBalanceScaleReadout();
+        });
+
+        document.getElementById('snapToSolBtn').addEventListener('click', () => {
+            if (!state.singleResult || state.singleResult.status !== 'unique') {
+                showToast("No unique equilibrium point exists for this equation.");
+                return;
+            }
+            const exactFloat = state.singleResult.xSol.toFloat();
+            const slider = document.getElementById('scaleTestSlider');
+            slider.min = Math.floor(exactFloat - 15);
+            slider.max = Math.ceil(exactFloat + 15);
+            slider.value = exactFloat;
+            state.testVarVal = exactFloat;
+            updateBalanceScaleReadout();
+            showToast(`Snapped to exact solution ${state.singleResult.varName} = ${state.singleResult.xSol.toString()}`);
+        });
+
+        // Recenter & Copy Controls
+        document.getElementById('recenterBtn').addEventListener('click', () => {
+            state.scale = 40;
+            if (state.mode === 'single' && state.singleResult && state.singleResult.status === 'unique') {
+                state.camX = state.singleResult.xSol.toFloat();
+                state.camY = state.singleResult.yIntersect.toFloat();
+            } else if (state.mode === 'system' && state.systemResult && state.systemResult.status === 'unique') {
+                state.camX = state.systemResult.xSol.toFloat();
+                state.camY = state.systemResult.ySol.toFloat();
+            } else {
+                state.camX = 0;
+                state.camY = 0;
+            }
+            draw();
+            showToast("Viewport recentered.");
+        });
+
+        document.getElementById('headerCopyBtn').addEventListener('click', copyFullSolution);
+        document.getElementById('sidebarCopyBtn').addEventListener('click', copyFullSolution);
+
+        /* ==========================================================================
+           10. INITIALIZATION
+           ========================================================================== */
+        function init() {
+            resizeCanvas();
+            setMode('single');
+            setTimeout(() => {
+                showToast("Algebra.Solver — Linear Equation Engine ready.");
+            }, 400);
+        }
+
+        window.onload = init;
+    </script>
+</body>
+</html>
