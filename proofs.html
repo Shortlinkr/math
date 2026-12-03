@@ -1,0 +1,3088 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Geometry.Solver — Universal Proof Engine</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome 6.4.0 Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html, body {
+            min-height: 100vh;
+            width: 100vw;
+        }
+
+        @media (min-width: 1024px) {
+            html, body {
+                height: 100vh;
+                overflow: hidden;
+            }
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            color: #ffffff;
+            background: #050816;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .font-mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* Custom Scrollbar matching Geometry.Solver theme */
+        ::-webkit-scrollbar { width: 7px; height: 7px; }
+        ::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.03); border-radius: 8px; }
+        ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.2); border-radius: 8px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.4); }
+
+        /* Animated Background Orbs */
+        .background {
+            position: fixed;
+            inset: 0;
+            z-index: -5;
+            overflow: hidden;
+            background:
+                radial-gradient(circle at 50% 20%, #15295f 0%, transparent 35%),
+                linear-gradient(135deg, #050816, #0b1028 50%, #080515);
+        }
+
+        .orb {
+            position: absolute;
+            border-radius: 50%;
+            filter: blur(80px);
+            opacity: 0.55;
+            animation: float 14s ease-in-out infinite alternate;
+        }
+
+        .orb.one { width: 450px; height: 450px; background: #2878ff; top: 5%; left: -10%; }
+        .orb.two { width: 380px; height: 380px; background: #a329ff; top: 35%; right: -8%; animation-delay: -4s; }
+        .orb.three { width: 320px; height: 320px; background: #00d9ff; bottom: -5%; left: 35%; animation-delay: -7s; }
+
+        @keyframes float {
+            0% { transform: translate(0, 0) scale(1); }
+            100% { transform: translate(80px, -60px) scale(1.15); }
+        }
+
+        /* Ambient Pointer Glow */
+        .mouse-glow {
+            position: fixed;
+            width: 450px;
+            height: 450px;
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: -1;
+            background: radial-gradient(circle, rgba(94, 220, 255, 0.12), transparent 65%);
+            transform: translate(-50%, -50%);
+            transition: opacity 0.2s;
+        }
+
+        /* Glassmorphic Surfaces */
+        .glass {
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.03));
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            box-shadow:
+                inset 0 1px 0 rgba(255, 255, 255, 0.22),
+                inset 0 -1px rgba(255, 255, 255, 0.04),
+                0 30px 80px rgba(0, 0, 0, 0.35);
+            backdrop-filter: blur(28px) saturate(140%);
+            -webkit-backdrop-filter: blur(28px) saturate(140%);
+        }
+
+        .glass-inner {
+            background: rgba(5, 8, 22, 0.65);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.4);
+        }
+
+        /* Interactive Buttons */
+        .ui-btn {
+            position: relative;
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            color: #ffffff;
+            font-weight: 600;
+            box-shadow: inset 0 1px rgba(255, 255, 255, 0.2), 0 10px 25px rgba(0, 0, 0, 0.25);
+            transition: all 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .ui-btn:hover:not(:disabled) {
+            transform: translateY(-1px);
+            background: rgba(255, 255, 255, 0.16);
+            border-color: rgba(255, 255, 255, 0.35);
+            box-shadow: 0 12px 28px rgba(94, 220, 255, 0.22);
+        }
+
+        .ui-btn:active:not(:disabled) {
+            transform: translateY(1px);
+        }
+
+        .ui-btn-primary {
+            background: linear-gradient(135deg, #5edcff, #5d75ff);
+            color: #050816;
+            border: none;
+            font-weight: 700;
+            box-shadow: inset 0 1px rgba(255, 255, 255, 0.4), 0 12px 30px rgba(94, 220, 255, 0.35);
+        }
+
+        .ui-btn-primary:hover:not(:disabled) {
+            box-shadow: 0 18px 40px rgba(94, 220, 255, 0.5);
+            filter: brightness(1.08);
+        }
+
+        .ui-input {
+            background: rgba(5, 8, 22, 0.65);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            color: #e2e8f0;
+            backdrop-filter: blur(12px);
+            transition: all 0.25s ease;
+            outline: none;
+        }
+
+        .ui-input:focus {
+            border-color: #5edcff;
+            box-shadow: 0 0 15px rgba(94, 220, 255, 0.3);
+            background: rgba(5, 8, 22, 0.85);
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            border-radius: inherit;
+        }
+
+        /* Hover Tooltip & Toast Notifications */
+        #tooltip {
+            position: fixed;
+            background: rgba(5, 8, 22, 0.94);
+            color: #5edcff;
+            padding: 6px 12px;
+            border-radius: 10px;
+            font-size: 11.5px;
+            font-weight: 600;
+            font-family: 'JetBrains Mono', monospace;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.15s;
+            z-index: 120;
+            border: 1px solid rgba(94, 220, 255, 0.35);
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.6), 0 0 15px rgba(94, 220, 255, 0.2);
+            backdrop-filter: blur(8px);
+            max-width: 280px;
+        }
+
+        .toast-container {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            z-index: 1000;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .toast {
+            background: rgba(5, 8, 22, 0.9);
+            color: white;
+            padding: 12px 20px;
+            border-radius: 12px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(94, 220, 255, 0.3);
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.4), 0 0 15px rgba(94, 220, 255, 0.15);
+            transform: translateX(120%);
+            transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+            font-size: 0.85rem;
+            font-weight: 600;
+        }
+
+        .toast.show {
+            transform: translateX(0);
+        }
+
+        .proof-row {
+            background: rgba(255, 255, 255, 0.035);
+            border: 1px solid rgba(255, 255, 255, 0.09);
+            border-radius: 0.85rem;
+            transition: all 0.2s ease;
+            cursor: pointer;
+        }
+
+        .proof-row:hover {
+            border-color: rgba(94, 220, 255, 0.4);
+            background: rgba(94, 220, 255, 0.06);
+        }
+
+        .proof-row.active-step {
+            border-color: #5edcff;
+            background: linear-gradient(135deg, rgba(94, 220, 255, 0.16), rgba(163, 41, 255, 0.12));
+            box-shadow: 0 0 16px rgba(94, 220, 255, 0.2);
+        }
+
+        select.reason-select {
+            background: rgba(5, 8, 22, 0.85);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: #e2e8f0;
+            border-radius: 0.5rem;
+            padding: 4px 6px;
+            font-size: 11px;
+            outline: none;
+            width: 100%;
+        }
+        select.reason-select:focus {
+            border-color: #5edcff;
+        }
+    </style>
+</head>
+<body class="p-3 sm:p-5 gap-4">
+
+    <!-- Background Orbs & Ambient Pointer Glow -->
+    <div class="background">
+        <div class="orb one"></div>
+        <div class="orb two"></div>
+        <div class="orb three"></div>
+    </div>
+    <div class="mouse-glow"></div>
+
+    <!-- Top Header Navigation Bar -->
+    <header class="z-50 w-full flex-shrink-0">
+        <nav class="glass rounded-2xl px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+            <!-- Brand Emblem & Title -->
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-cyan-400 to-purple-600 flex items-center justify-center font-black text-slate-900 text-lg shadow-lg shadow-cyan-500/30">
+                    <i class="fa-solid fa-shapes"></i>
+                </div>
+                <div>
+                    <h1 class="font-extrabold text-lg sm:text-xl tracking-tight">Geometry<span class="text-cyan-400">.Solver</span></h1>
+                    <span class="text-[10px] text-cyan-200/80 font-medium tracking-wide uppercase">Universal Proof Engine</span>
+                </div>
+            </div>
+
+            <!-- Center Mode Switcher Pill Bar -->
+            <div class="flex flex-wrap items-center bg-black/40 p-1 rounded-2xl border border-white/10 gap-1">
+                <button id="modeTwoColBtn" class="mode-pill px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all bg-cyan-500/30 border border-cyan-400 text-white" title="View Statement & Reason Two-Column Proof">
+                    <i class="fa-solid fa-table-columns text-cyan-300"></i>
+                    <span>Two-Column</span>
+                </button>
+                <button id="modeFlowBtn" class="mode-pill px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all text-slate-300 hover:text-white border border-transparent" title="View Box-and-Arrow Flow Chart Proof">
+                    <i class="fa-solid fa-diagram-project text-purple-300"></i>
+                    <span>Flow Chart</span>
+                </button>
+                <button id="modeParaBtn" class="mode-pill px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all text-slate-300 hover:text-white border border-transparent" title="View Narrative Paragraph Proof">
+                    <i class="fa-solid fa-align-left text-emerald-300"></i>
+                    <span>Paragraph</span>
+                </button>
+                <button id="modeBankBtn" class="mode-pill px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all text-slate-300 hover:text-white border border-transparent" title="Open Searchable Geometry Statements & Reasons Reference">
+                    <i class="fa-solid fa-book-open text-amber-300"></i>
+                    <span>Theorem Bank</span>
+                </button>
+            </div>
+
+            <!-- Right Canvas View & Action Controls -->
+            <div class="flex flex-wrap items-center gap-2">
+                <!-- Canvas View Switcher (Diagram vs Flow Chart) -->
+                <div class="flex items-center bg-black/40 p-1 rounded-xl border border-white/10 gap-1">
+                    <button id="viewDiagramBtn" class="px-2.5 py-1 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all bg-purple-500/30 border border-purple-400 text-purple-100" title="Render interactive geometric figure on canvas">
+                        <i class="fa-solid fa-compass-drafting text-purple-300"></i>
+                        <span>Diagram</span>
+                    </button>
+                    <button id="viewFlowBtn" class="px-2.5 py-1 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all text-slate-300 hover:text-white border border-transparent" title="Render interactive flow-chart proof on canvas">
+                        <i class="fa-solid fa-sitemap text-cyan-300"></i>
+                        <span>Flow</span>
+                    </button>
+                </div>
+
+                <!-- Practice Mode Toggle -->
+                <button id="practiceToggleBtn" class="ui-btn px-3 py-1.5 rounded-xl text-xs flex items-center gap-1.5" title="Hide reasons so you can practice filling them in">
+                    <i class="fa-solid fa-graduation-cap text-amber-300"></i>
+                    <span>Practice Mode</span>
+                </button>
+
+                <button id="recenterBtn" class="ui-btn px-3 py-1.5 rounded-xl text-xs flex items-center gap-1.5" title="Recenter Canvas Viewport">
+                    <i class="fa-solid fa-crosshairs text-cyan-300"></i>
+                    <span>Recenter</span>
+                </button>
+
+                <button id="headerCopyBtn" class="ui-btn px-3 py-1.5 rounded-xl text-xs flex items-center gap-1.5" title="Copy Complete Proof to Clipboard">
+                    <i class="fa-regular fa-copy text-emerald-300"></i>
+                    <span>Copy Proof</span>
+                </button>
+            </div>
+        </nav>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="flex-1 flex flex-col lg:flex-row gap-4 min-h-0 w-full relative z-10 lg:overflow-hidden">
+        
+        <!-- Left Sidebar (400px on desktop, scrollable glass panel) -->
+        <aside class="w-full lg:w-[400px] flex-shrink-0 glass rounded-3xl p-4 flex flex-col gap-3 overflow-y-auto max-h-full">
+            
+            <!-- =================================================================
+                 CARD 1: UNIVERSAL PROOF INPUT CARD (.glass-inner)
+                 ================================================================= -->
+            <div class="glass-inner rounded-2xl p-3 border border-white/10 flex flex-col gap-2.5">
+                <div class="flex justify-between items-center border-b border-white/10 pb-1.5">
+                    <label for="givenInput" class="text-[11px] font-bold text-cyan-400 uppercase tracking-widest">
+                        <i class="fa-solid fa-pen-to-square mr-1"></i> Universal Given & Prove
+                    </label>
+                    <button type="button" id="blankProveToggleBtn" class="text-[10px] font-mono font-bold px-2 py-0.5 rounded-md bg-purple-500/20 text-purple-200 border border-purple-400/30 hover:bg-purple-500/35 transition-colors" title="Toggle leaving Prove blank when generating random problems">
+                        <i class="fa-solid fa-wand-magic-sparkles mr-1"></i> Auto-Discover Mode: OFF
+                    </button>
+                </div>
+
+                <!-- Quick-Insert Geometry Symbol Toolbar -->
+                <div class="flex flex-wrap items-center gap-1">
+                    <span class="text-[9.5px] text-slate-400 uppercase font-bold mr-1">Symbols:</span>
+                    <button type="button" data-sym="∠" class="sym-btn ui-btn px-2 py-0.5 rounded-md text-xs font-mono text-cyan-200" title="Angle">∠</button>
+                    <button type="button" data-sym="m∠" class="sym-btn ui-btn px-2 py-0.5 rounded-md text-xs font-mono text-cyan-200" title="Measure of angle">m∠</button>
+                    <button type="button" data-sym="≅" class="sym-btn ui-btn px-2 py-0.5 rounded-md text-xs font-mono text-purple-200" title="Congruent">≅</button>
+                    <button type="button" data-sym="⊥" class="sym-btn ui-btn px-2 py-0.5 rounded-md text-xs font-mono text-purple-200" title="Perpendicular">⊥</button>
+                    <button type="button" data-sym="∥" class="sym-btn ui-btn px-2 py-0.5 rounded-md text-xs font-mono text-emerald-200" title="Parallel">∥</button>
+                    <button type="button" data-sym="△" class="sym-btn ui-btn px-2 py-0.5 rounded-md text-xs font-mono text-emerald-200" title="Triangle">△</button>
+                    <button type="button" data-sym="°" class="sym-btn ui-btn px-2 py-0.5 rounded-md text-xs font-mono text-amber-200" title="Degrees">°</button>
+                    <button type="button" data-sym="̅" class="sym-btn ui-btn px-2 py-0.5 rounded-md text-xs font-mono text-amber-200" title="Segment overbar">̅</button>
+                </div>
+
+                <!-- Given Textarea -->
+                <div>
+                    <label for="givenInput" class="text-[10px] font-bold text-purple-300 uppercase tracking-wider block mb-1">
+                        Given Statements <span class="text-slate-400 font-normal">(one per line or semicolon)</span>
+                    </label>
+                    <textarea id="givenInput" rows="3" placeholder="e.g. AB = DC&#10;DC = EF" class="w-full ui-input rounded-xl px-3 py-2 text-xs font-mono text-cyan-100 leading-relaxed resize-y"></textarea>
+                </div>
+
+                <!-- Optional Prove Input -->
+                <div>
+                    <div class="flex items-center justify-between mb-1">
+                        <label for="proveInput" class="text-[10px] font-bold text-cyan-300 uppercase tracking-wider">
+                            Prove Goal <span class="text-slate-400 font-normal">(Optional — leave blank to auto-discover)</span>
+                        </label>
+                    </div>
+                    <input type="text" id="proveInput" placeholder="Leave blank to auto-discover all conclusions..." class="w-full ui-input rounded-xl px-3 py-1.5 text-xs font-mono text-purple-100">
+                </div>
+
+                <!-- Action Buttons -->
+                <div class="grid grid-cols-12 gap-2">
+                    <button type="button" id="solveProofBtn" class="col-span-7 ui-btn ui-btn-primary py-2 rounded-xl text-xs flex items-center justify-center gap-1.5">
+                        <i class="fa-solid fa-bolt"></i> Solve / Auto-Discover
+                    </button>
+                    <button type="button" id="randomAnyBtn" class="col-span-3 ui-btn py-2 rounded-xl text-xs text-cyan-200 flex items-center justify-center gap-1" title="Generate a brand new random proof problem">
+                        <i class="fa-solid fa-dice"></i> Random
+                    </button>
+                    <button type="button" id="clearProofBtn" class="col-span-2 ui-btn py-2 rounded-xl text-xs text-slate-300 hover:text-red-300 flex items-center justify-center" title="Clear inputs">
+                        <i class="fa-solid fa-eraser"></i>
+                    </button>
+                </div>
+
+                <!-- Procedural Random Problem Generators (Universal, never hardcoded) -->
+                <div>
+                    <div class="flex items-center justify-between mb-1.5">
+                        <span class="text-[10px] text-slate-400 font-bold uppercase tracking-wider">
+                            <i class="fa-solid fa-shuffle text-cyan-400 mr-1"></i> Generate Random Problem:
+                        </span>
+                        <span class="text-[9px] text-slate-400 font-mono">Fresh values every click</span>
+                    </div>
+                    <div class="flex flex-wrap gap-1.5">
+                        <button type="button" data-gen="transitive" class="gen-btn ui-btn px-2 py-1 rounded-lg text-[10px] font-semibold text-indigo-200">Transitive Segs</button>
+                        <button type="button" data-gen="two_right" class="gen-btn ui-btn px-2 py-1 rounded-lg text-[10px] font-semibold text-emerald-200">Two Right ∠s</button>
+                        <button type="button" data-gen="vertical" class="gen-btn ui-btn px-2 py-1 rounded-lg text-[10px] font-semibold text-pink-200">Vertical ∠s</button>
+                        <button type="button" data-gen="single_right" class="gen-btn ui-btn px-2 py-1 rounded-lg text-[10px] font-semibold text-cyan-200">Single Right ∠</button>
+                        <button type="button" data-gen="complementary" class="gen-btn ui-btn px-2 py-1 rounded-lg text-[10px] font-semibold text-amber-200">Complementary</button>
+                        <button type="button" data-gen="linear_pair" class="gen-btn ui-btn px-2 py-1 rounded-lg text-[10px] font-semibold text-purple-200">Linear Pair</button>
+                        <button type="button" data-gen="parallel" class="gen-btn ui-btn px-2 py-1 rounded-lg text-[10px] font-semibold text-blue-200">Parallel Lines</button>
+                        <button type="button" data-gen="midpoint" class="gen-btn ui-btn px-2 py-1 rounded-lg text-[10px] font-semibold text-teal-200">Midpoint / Bisector</button>
+                        <button type="button" data-gen="triangles" class="gen-btn ui-btn px-2 py-1 rounded-lg text-[10px] font-semibold text-orange-200">△ Congruence</button>
+                        <button type="button" data-gen="algebraic" class="gen-btn ui-btn px-2 py-1 rounded-lg text-[10px] font-semibold text-sky-200">Algebraic Proof</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- =================================================================
+                 CARD 2: PROOF VERIFICATION & AUTO-DISCOVERED CONCLUSIONS (.glass-inner)
+                 ================================================================= -->
+            <div id="statusCard" class="glass-inner rounded-2xl p-3 border border-white/10 flex flex-col gap-2">
+                <div class="flex items-center justify-between gap-2 border-b border-white/10 pb-1.5">
+                    <span class="text-[11px] font-bold text-purple-400 uppercase tracking-widest">
+                        <i class="fa-solid fa-shield-check mr-1"></i> Exact Conclusion & Discovery
+                    </span>
+                    <span id="proofStatusBadge" class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-400/40">
+                        Auto-Discovered ✓
+                    </span>
+                </div>
+
+                <div id="statusBannerBox" class="bg-gradient-to-r from-cyan-500/15 to-purple-500/15 border border-cyan-400/30 rounded-xl p-2.5 flex items-center justify-between gap-2">
+                    <div class="min-w-0">
+                        <div id="provedTargetText" class="font-mono text-xs sm:text-sm font-extrabold text-cyan-300 truncate">Proved: AB = EF</div>
+                        <div id="provedSubText" class="font-mono text-[10.5px] text-slate-300 truncate">Deduced in 3 logical steps</div>
+                    </div>
+                    <div id="stepCountPill" class="px-2.5 py-1 rounded-lg text-[10px] font-mono font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-400/30 flex-shrink-0">
+                        3 Steps
+                    </div>
+                </div>
+
+                <!-- Clickable Auto-Discovered Conclusions Chips -->
+                <div id="discoveredWrapper" class="hidden flex-col gap-1.5 pt-1 border-t border-white/10">
+                    <div class="flex items-center justify-between">
+                        <span class="text-[10px] font-bold uppercase tracking-wider text-cyan-300">
+                            <i class="fa-solid fa-lightbulb text-amber-300 mr-1"></i> Auto-Discovered Conclusions <span class="text-slate-400 font-normal">(click to prove)</span>:
+                        </span>
+                        <span id="discoveredCountLabel" class="text-[9.5px] font-mono text-slate-400">0 found</span>
+                    </div>
+                    <div id="discoveredList" class="flex flex-wrap gap-1.5 max-h-[84px] overflow-y-auto pr-0.5">
+                        <!-- Clickable deduced conclusion pills populated here -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- =================================================================
+                 CARD 3: STEP-BY-STEP PROOF VIEWER (.glass-inner)
+                 ================================================================= -->
+            <div class="glass-inner rounded-2xl p-3 border border-white/10 flex-1 flex flex-col min-h-[210px]">
+                <div class="flex items-center justify-between mb-2 gap-2">
+                    <label id="proofViewerTitle" class="text-[11px] font-bold text-cyan-400 uppercase tracking-widest">
+                        <i class="fa-solid fa-table-columns mr-1"></i> Two-Column Proof
+                    </label>
+                    <div class="flex items-center gap-2">
+                        <button type="button" id="checkPracticeBtn" class="hidden text-[10px] font-bold text-amber-300 hover:text-white uppercase tracking-wider flex items-center gap-1 transition-colors">
+                            <i class="fa-solid fa-check-double"></i> Check Answers
+                        </button>
+                        <button type="button" id="sidebarCopyBtn" class="text-[10px] font-bold text-cyan-300 hover:text-white uppercase tracking-wider flex items-center gap-1 transition-colors">
+                            <i class="fa-regular fa-copy"></i> Copy
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Column Headers (for Two-Column Mode) -->
+                <div id="twoColHeader" class="grid grid-cols-12 gap-2 px-2.5 py-1 mb-1.5 rounded-lg bg-white/5 border border-white/10 text-[10px] font-extrabold uppercase tracking-wider text-slate-300">
+                    <div class="col-span-6 text-cyan-300">Statements</div>
+                    <div class="col-span-6 text-purple-300">Reasons</div>
+                </div>
+
+                <!-- Dynamic Proof Content Container -->
+                <div id="proofOutputContainer" class="flex-1 overflow-y-auto pr-1 flex flex-col gap-2">
+                    <!-- Populated dynamically -->
+                </div>
+            </div>
+
+        </aside>
+
+        <!-- Right Interactive Canvas Container (#canvasContainer) -->
+        <section id="canvasContainer" class="flex-1 glass rounded-3xl relative h-full w-full min-h-[380px] flex flex-col overflow-hidden shadow-2xl">
+            <canvas id="proofCanvas"></canvas>
+
+            <!-- Bottom-Left Canvas Legend Overlay -->
+            <div id="canvasLegend" class="absolute bottom-4 left-4 glass-inner p-2.5 rounded-2xl border border-white/10 flex flex-col gap-1.5 backdrop-blur-md pointer-events-none">
+                <div class="flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-purple-200">
+                    <div class="w-3 h-1 rounded bg-[#a329ff] shadow-[0_0_8px_#a329ff]"></div> <span id="legendItem1">Given Premises & Rays</span>
+                </div>
+                <div class="flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-cyan-300">
+                    <div class="w-3 h-1 rounded bg-[#5edcff] shadow-[0_0_8px_#5edcff]"></div> <span id="legendItem2">Active Step & Proved Target</span>
+                </div>
+            </div>
+
+            <!-- Top-Left Interactive Controls Hint -->
+            <div class="absolute top-4 left-4 glass-inner px-3 py-1 rounded-full border border-white/10 text-[10px] font-medium text-slate-300 backdrop-blur-md pointer-events-none hidden sm:flex items-center gap-1.5">
+                <i class="fa-solid fa-hand-pointer text-cyan-400"></i> Drag to pan • Scroll to zoom • Click any proof step to highlight
+            </div>
+
+            <!-- Top-Right Canvas View Badge -->
+            <div id="canvasModeBadge" class="absolute top-4 right-4 glass-inner px-3 py-1 rounded-full border border-cyan-400/30 text-[10px] font-bold text-cyan-300 uppercase tracking-widest backdrop-blur-md shadow-lg flex items-center gap-1.5 pointer-events-none">
+                <i class="fa-solid fa-compass-drafting"></i> Geometric Diagram View
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Searchable Theorem & Reason Bank Modal -->
+    <div id="theoremModal" class="hidden fixed inset-0 z-[200] bg-black/75 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="glass rounded-3xl w-full max-w-4xl max-h-[86vh] flex flex-col overflow-hidden border border-cyan-400/30 shadow-2xl">
+            <div class="px-5 py-4 border-b border-white/15 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-xl bg-amber-400/20 border border-amber-400/40 flex items-center justify-center text-amber-300">
+                        <i class="fa-solid fa-book-open"></i>
+                    </div>
+                    <div>
+                        <h2 class="font-extrabold text-base sm:text-lg text-white">Geometry Statements & Reasons Bank</h2>
+                        <p class="text-[11px] text-slate-300">Complete deductive knowledge base — click any template to load or copy a reason</p>
+                    </div>
+                </div>
+                <button type="button" id="closeTheoremModalBtn" class="ui-btn px-3 py-1.5 rounded-xl text-xs text-slate-200 hover:text-white">
+                    <i class="fa-solid fa-xmark mr-1"></i> Close
+                </button>
+            </div>
+
+            <!-- Search & Category Filter Bar -->
+            <div class="px-5 py-3 border-b border-white/10 flex flex-col sm:flex-row gap-2.5 bg-black/25">
+                <div class="relative flex-1">
+                    <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+                    <input type="text" id="theoremSearchInput" placeholder="Search theorems, definitions, postulates (e.g. Vertical, Midpoint, SAS, Bisector, Supplementary)..." class="w-full ui-input rounded-xl pl-8 pr-3 py-2 text-xs text-white">
+                </div>
+                <select id="theoremCatFilter" class="ui-input rounded-xl px-3 py-2 text-xs font-semibold text-cyan-200">
+                    <option value="all">All Categories</option>
+                    <option value="Angles">Angle Relationships</option>
+                    <option value="Parallel">Parallel Lines & Transversals</option>
+                    <option value="Segments">Segments, Midpoints & Bisectors</option>
+                    <option value="Triangles">Triangles & Congruence (SSS/SAS/ASA/AAS/HL)</option>
+                    <option value="Properties">Properties of Equality & Congruence</option>
+                </select>
+            </div>
+
+            <!-- Scrollable Theorem Cards List -->
+            <div id="theoremBankList" class="flex-1 overflow-y-auto p-5 grid grid-cols-1 md:grid-cols-2 gap-3">
+                <!-- Dynamically populated -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Coordinate Hover Tooltip & Toast Container -->
+    <div id="tooltip"></div>
+    <div class="toast-container" id="toastContainer"></div>
+
+    <script>
+        /* ==========================================================================
+           1. AMBIENT POINTER GLOW & TOAST NOTIFICATIONS
+           ========================================================================== */
+        const mouseGlow = document.querySelector('.mouse-glow');
+        window.addEventListener('mousemove', (e) => {
+            mouseGlow.style.left = e.clientX + 'px';
+            mouseGlow.style.top = e.clientY + 'px';
+        });
+
+        function showToast(message) {
+            const toast = document.createElement('div');
+            toast.className = 'toast flex items-center gap-2';
+            toast.innerHTML = `<i class="fa-solid fa-circle-info text-cyan-400"></i> ${message}`;
+            document.getElementById('toastContainer').appendChild(toast);
+
+            setTimeout(() => toast.classList.add('show'), 10);
+            setTimeout(() => {
+                toast.classList.remove('show');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        /* ==========================================================================
+           2. COMPLETE GEOMETRY STATEMENTS & REASONS KNOWLEDGE BASE
+           ========================================================================== */
+        const THEOREM_BANK = [
+            {
+                category: 'Angles',
+                reason: 'Definition of a Right Angle',
+                pattern: 'If ∠A is a right angle, then m∠A = 90° (and vice versa)',
+                sampleTemplate: () => {
+                    const [p, q, r] = pickLetters(3);
+                    const v = randInt(25, 65);
+                    return {
+                        given: `∠${p}${q}${r} is a right angle\nm∠1 = ${v}°`,
+                        prove: `m∠2 = ${90 - v}°`
+                    };
+                }
+            },
+            {
+                category: 'Angles',
+                reason: 'Definition of Complementary Angles',
+                pattern: 'If ∠1 and ∠2 are complementary, then m∠1 + m∠2 = 90° (and vice versa)',
+                sampleTemplate: () => {
+                    const [a, b, c] = pickLetters(3);
+                    return {
+                        given: `∠${a}${b}${c} is a right angle`,
+                        prove: `∠1 is complementary to ∠2`
+                    };
+                }
+            },
+            {
+                category: 'Angles',
+                reason: 'Definition of Supplementary Angles',
+                pattern: 'If ∠1 and ∠2 are supplementary, then m∠1 + m∠2 = 180° (and vice versa)',
+                sampleTemplate: () => {
+                    const v = randInt(40, 140);
+                    return {
+                        given: `∠1 and ∠2 are supplementary\nm∠1 = ${v}°`,
+                        prove: `m∠2 = ${180 - v}°`
+                    };
+                }
+            },
+            {
+                category: 'Angles',
+                reason: 'Definition of a Linear Pair',
+                pattern: 'If ∠1 and ∠2 form a linear pair, then ∠1 and ∠2 are supplementary (m∠1 + m∠2 = 180°)',
+                sampleTemplate: () => {
+                    const v = randInt(45, 135);
+                    return {
+                        given: `∠1 and ∠2 form a linear pair\nm∠1 = ${v}°`,
+                        prove: `m∠2 = ${180 - v}°`
+                    };
+                }
+            },
+            {
+                category: 'Angles',
+                reason: 'Definition of Vertical Angles',
+                pattern: 'If ∠1 and ∠2 are vertical angles, then ∠1 ≅ ∠2 and m∠1 = m∠2',
+                sampleTemplate: () => {
+                    const v = randInt(35, 145);
+                    return {
+                        given: `∠1 and ∠2 are vertical angles\nm∠1 = ${v}°`,
+                        prove: `m∠2 = ${v}°`
+                    };
+                }
+            },
+            {
+                category: 'Angles',
+                reason: 'Angle Addition Postulate',
+                pattern: 'If point D is on the interior of ∠ABC, then m∠ABD + m∠DBC = m∠ABC',
+                sampleTemplate: () => {
+                    const [a, b, c, d] = pickLetters(4);
+                    const x = randInt(20, 45);
+                    const y = randInt(25, 50);
+                    return {
+                        given: `Point ${d} is in the interior of ∠${a}${b}${c}\nm∠${a}${b}${d} = ${x}°\nm∠${d}${b}${c} = ${y}°`,
+                        prove: `m∠${a}${b}${c} = ${x + y}°`
+                    };
+                }
+            },
+            {
+                category: 'Angles',
+                reason: 'Right Angle Congruence Theorem',
+                pattern: 'All right angles are congruent (If ∠A and ∠B are right angles, then ∠A ≅ ∠B)',
+                sampleTemplate: () => {
+                    const [a, b, c, d, e, f] = pickLetters(6);
+                    return {
+                        given: `∠${a}${b}${c} is a right angle\n∠${d}${e}${f} is a right angle`,
+                        prove: `∠${a}${b}${c} ≅ ∠${d}${e}${f}`
+                    };
+                }
+            },
+            {
+                category: 'Angles',
+                reason: 'Congruent Supplements',
+                pattern: 'If ∠1 and ∠2 are supplementary and ∠2 and ∠3 are supplementary, then ∠1 ≅ ∠3',
+                sampleTemplate: () => ({
+                    given: `∠1 and ∠2 are supplementary\n∠2 and ∠3 are supplementary`,
+                    prove: `∠1 ≅ ∠3`
+                })
+            },
+            {
+                category: 'Angles',
+                reason: 'Congruent Complements',
+                pattern: 'If ∠1 and ∠2 are complementary and ∠2 and ∠3 are complementary, then ∠1 ≅ ∠3',
+                sampleTemplate: () => ({
+                    given: `∠1 and ∠2 are complementary\n∠2 and ∠3 are complementary`,
+                    prove: `∠1 ≅ ∠3`
+                })
+            },
+            {
+                category: 'Parallel',
+                reason: 'Corresponding Angles Congruent (lines must be parallel)',
+                pattern: 'When parallel lines are cut by a transversal, corresponding angles are congruent',
+                sampleTemplate: () => {
+                    const v = randInt(48, 132);
+                    return {
+                        given: `Line l ∥ Line m\n∠1 and ∠2 are corresponding angles\nm∠1 = ${v}°`,
+                        prove: `m∠2 = ${v}°`
+                    };
+                }
+            },
+            {
+                category: 'Parallel',
+                reason: 'Alternate Interior Angles Congruent (parallel lines)',
+                pattern: 'When parallel lines are cut by a transversal, alternate interior angles are congruent',
+                sampleTemplate: () => {
+                    const v = randInt(50, 130);
+                    return {
+                        given: `Line l ∥ Line m\n∠3 and ∠5 are alternate interior angles\nm∠3 = ${v}°`,
+                        prove: `m∠5 = ${v}°`
+                    };
+                }
+            },
+            {
+                category: 'Parallel',
+                reason: 'Alternate Exterior Angles Congruent (parallel lines)',
+                pattern: 'When parallel lines are cut by a transversal, alternate exterior angles are congruent',
+                sampleTemplate: () => {
+                    const v = randInt(50, 130);
+                    return {
+                        given: `Line l ∥ Line m\n∠1 and ∠7 are alternate exterior angles\nm∠1 = ${v}°`,
+                        prove: `m∠7 = ${v}°`
+                    };
+                }
+            },
+            {
+                category: 'Parallel',
+                reason: 'Same Side Interior Angles Supplementary (parallel lines)',
+                pattern: 'When parallel lines are cut by a transversal, same-side interior angles sum to 180°',
+                sampleTemplate: () => {
+                    const v = randInt(55, 125);
+                    return {
+                        given: `Line l ∥ Line m\n∠3 and ∠6 are same side interior angles\nm∠3 = ${v}°`,
+                        prove: `m∠6 = ${180 - v}°`
+                    };
+                }
+            },
+            {
+                category: 'Parallel',
+                reason: 'Same Side Exterior Angles Supplementary (parallel lines)',
+                pattern: 'When parallel lines are cut by a transversal, same-side exterior angles sum to 180°',
+                sampleTemplate: () => {
+                    const v = randInt(55, 125);
+                    return {
+                        given: `Line l ∥ Line m\n∠2 and ∠7 are same side exterior angles\nm∠2 = ${v}°`,
+                        prove: `m∠7 = ${180 - v}°`
+                    };
+                }
+            },
+            {
+                category: 'Segments',
+                reason: 'Definition of Midpoint',
+                pattern: 'If point N is the midpoint of segment PR, then PN = NR and PN ≅ NR',
+                sampleTemplate: () => {
+                    const [p, n, r] = pickLetters(3);
+                    return {
+                        given: `${n} is the midpoint of ${p}${r}`,
+                        prove: `${p}${n} ≅ ${n}${r}`
+                    };
+                }
+            },
+            {
+                category: 'Segments',
+                reason: 'Segment Addition Postulate',
+                pattern: 'If point B is between points A and C, then AB + BC = AC',
+                sampleTemplate: () => {
+                    const [a, b, c] = pickLetters(3);
+                    const s1 = randInt(5, 14);
+                    const s2 = randInt(6, 16);
+                    return {
+                        given: `${b} is between ${a} and ${c}\n${a}${b} = ${s1}\n${b}${c} = ${s2}`,
+                        prove: `${a}${c} = ${s1 + s2}`
+                    };
+                }
+            },
+            {
+                category: 'Segments',
+                reason: 'Definition of Angle Bisector',
+                pattern: 'If ray BD bisects ∠ABC, then ∠ABD ≅ ∠DBC and m∠ABD = m∠DBC',
+                sampleTemplate: () => {
+                    const [a, b, c, d] = pickLetters(4);
+                    const half = randInt(18, 42);
+                    return {
+                        given: `${b}${d} bisects ∠${a}${b}${c}\nm∠${a}${b}${d} = ${half}°`,
+                        prove: `m∠${d}${b}${c} = ${half}°`
+                    };
+                }
+            },
+            {
+                category: 'Segments',
+                reason: 'Definition of a Perpendicular Bisector',
+                pattern: 'If line XY is a perpendicular bisector of AB at W, then ∠AWX & ∠XWB are right angles and AW = WB',
+                sampleTemplate: () => {
+                    const [a, b, w, x, y] = pickLetters(5);
+                    return {
+                        given: `${x}${y} is a perpendicular bisector of ${a}${b} at ${w}`,
+                        prove: `${a}${w} = ${w}${b}`
+                    };
+                }
+            },
+            {
+                category: 'Triangles',
+                reason: 'Definition of Isosceles Triangle',
+                pattern: 'If △ABC is isosceles with AB ≅ AC, then base angles ∠B ≅ ∠C (and converse)',
+                sampleTemplate: () => {
+                    const [a, b, c] = pickLetters(3);
+                    return {
+                        given: `△${a}${b}${c} is isosceles with ${a}${b} ≅ ${a}${c}`,
+                        prove: `∠${b} ≅ ∠${c}`
+                    };
+                }
+            },
+            {
+                category: 'Triangles',
+                reason: 'SSS (3 sides of triangle are congruent)',
+                pattern: 'If 3 pairs of corresponding sides are congruent, then △ABC ≅ △DEF',
+                sampleTemplate: () => {
+                    const [a, b, c, d, e, f] = pickLetters(6);
+                    return {
+                        given: `${a}${b} ≅ ${d}${e}\n${b}${c} ≅ ${e}${f}\n${a}${c} ≅ ${d}${f}`,
+                        prove: `△${a}${b}${c} ≅ △${d}${e}${f}`
+                    };
+                }
+            },
+            {
+                category: 'Triangles',
+                reason: 'SAS (1 congruent angle between 2 congruent sides)',
+                pattern: 'If 2 pairs of sides and their included angle are congruent, then △ABC ≅ △DEF',
+                sampleTemplate: () => {
+                    const [a, b, c, d, e, f] = pickLetters(6);
+                    return {
+                        given: `${a}${b} ≅ ${d}${e}\n∠${b} ≅ ∠${e}\n${b}${c} ≅ ${e}${f}`,
+                        prove: `△${a}${b}${c} ≅ △${d}${e}${f}`
+                    };
+                }
+            },
+            {
+                category: 'Triangles',
+                reason: 'ASA (1 congruent side between 2 congruent angles)',
+                pattern: 'If 2 pairs of angles and their included side are congruent, then △ABC ≅ △DEF',
+                sampleTemplate: () => {
+                    const [a, b, c, d, e, f] = pickLetters(6);
+                    return {
+                        given: `∠${a} ≅ ∠${d}\n${a}${b} ≅ ${d}${e}\n∠${b} ≅ ∠${e}`,
+                        prove: `△${a}${b}${c} ≅ △${d}${e}${f}`
+                    };
+                }
+            },
+            {
+                category: 'Triangles',
+                reason: 'AAS (2 congruent angles then 1 congruent side after)',
+                pattern: 'If 2 pairs of angles and a non-included side are congruent, then △ABC ≅ △DEF',
+                sampleTemplate: () => {
+                    const [a, b, c, d, e, f] = pickLetters(6);
+                    return {
+                        given: `∠${a} ≅ ∠${d}\n∠${b} ≅ ∠${e}\n${b}${c} ≅ ${e}${f}`,
+                        prove: `△${a}${b}${c} ≅ △${d}${e}${f}`
+                    };
+                }
+            },
+            {
+                category: 'Triangles',
+                reason: 'HL (congruent hypotenuse and leg in right triangle)',
+                pattern: 'If hypotenuse and one leg of two right triangles are congruent, then △ABC ≅ △DEF',
+                sampleTemplate: () => {
+                    const [a, b, c, d, e, f] = pickLetters(6);
+                    return {
+                        given: `∠${b} is a right angle\n∠${e} is a right angle\n${a}${c} ≅ ${d}${f}\n${a}${b} ≅ ${d}${e}`,
+                        prove: `△${a}${b}${c} ≅ △${d}${e}${f}`
+                    };
+                }
+            },
+            {
+                category: 'Triangles',
+                reason: 'CPCTC (Congruent Parts of Congruent Triangles are Congruent)',
+                pattern: 'Once △ABC ≅ △DEF is proved, any pair of corresponding sides or angles is congruent',
+                sampleTemplate: () => {
+                    const [a, b, c, d, e, f] = pickLetters(6);
+                    return {
+                        given: `${a}${b} ≅ ${d}${e}\n∠${b} ≅ ∠${e}\n${b}${c} ≅ ${e}${f}`,
+                        prove: `∠${a} ≅ ∠${d}`
+                    };
+                }
+            },
+            {
+                category: 'Properties',
+                reason: 'Reflexive Property',
+                pattern: 'Any segment or angle is congruent/equal to itself (XY = XY or XY ≅ XY)',
+                sampleTemplate: () => {
+                    const [a, b, c, d] = pickLetters(4);
+                    return {
+                        given: `${a}${b} ≅ ${c}${d}\n${a}${d} ≅ ${c}${b}`,
+                        prove: `△${a}${b}${d} ≅ △${c}${d}${b}`
+                    };
+                }
+            },
+            {
+                category: 'Properties',
+                reason: 'Symmetric Property',
+                pattern: 'If AB = CD, then CD = AB (or if ∠1 ≅ ∠2, then ∠2 ≅ ∠1)',
+                sampleTemplate: () => {
+                    const [a, b, c, d] = pickLetters(4);
+                    return {
+                        given: `${a}${b} = ${c}${d}`,
+                        prove: `${c}${d} = ${a}${b}`
+                    };
+                }
+            },
+            {
+                category: 'Properties',
+                reason: 'Transitive Property',
+                pattern: 'If AB = CD and CD = EF, then AB = EF (also applies to ≅)',
+                sampleTemplate: () => {
+                    const [a, b, c, d, e, f] = pickLetters(6);
+                    return {
+                        given: `${a}${b} ≅ ${c}${d}\n${c}${d} ≅ ${e}${f}`,
+                        prove: `${a}${b} ≅ ${e}${f}`
+                    };
+                }
+            },
+            {
+                category: 'Properties',
+                reason: 'Definition of Congruent Angles / Segments',
+                pattern: 'If m∠1 = m∠2, then ∠1 ≅ ∠2 (and if AB = CD, then AB ≅ CD)',
+                sampleTemplate: () => {
+                    const v = randInt(30, 80);
+                    return {
+                        given: `m∠1 = ${v}°\nm∠2 = ${v}°`,
+                        prove: `∠1 ≅ ∠2`
+                    };
+                }
+            },
+            {
+                category: 'Properties',
+                reason: 'Substitution / Subtraction / Addition Property of Equality',
+                pattern: 'Substitute equal quantities or apply inverse operations to both sides of an equation',
+                sampleTemplate: () => generateRandomProblem('algebraic')
+            }
+        ];
+
+        /* ==========================================================================
+           3. PROCEDURAL RANDOM PROBLEM GENERATORS (100% UNIVERSAL, NO HARDCODED QUESTIONS)
+           ========================================================================== */
+        const LETTER_POOL = ['A','B','C','D','E','F','G','H','J','K','L','N','P','Q','R','S','T','U','V','W','X','Y','Z'];
+
+        function randInt(min, max) {
+            return Math.floor(Math.random() * (max - min + 1)) + min;
+        }
+
+        function pickLetters(count) {
+            const copy = [...LETTER_POOL];
+            for (let i = copy.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [copy[i], copy[j]] = [copy[j], copy[i]];
+            }
+            return copy.slice(0, count);
+        }
+
+        function generateRandomProblem(type) {
+            const types = ['transitive', 'two_right', 'vertical', 'single_right', 'complementary', 'linear_pair', 'parallel', 'midpoint', 'triangles', 'algebraic'];
+            if (!type || type === 'random') {
+                type = types[randInt(0, types.length - 1)];
+            }
+
+            let problem;
+            if (type === 'transitive') {
+                const [a, b, c, d, e, f] = pickLetters(6);
+                const useCong = randInt(0, 1) === 1;
+                const op = useCong ? '≅' : '=';
+                problem = {
+                    given: `${a}${b} ${op} ${c}${d}\n${c}${d} ${op} ${e}${f}`,
+                    prove: `${a}${b} ${op} ${e}${f}`
+                };
+            } else if (type === 'two_right') {
+                const [a, b, c, d, e, f] = pickLetters(6);
+                problem = {
+                    given: `∠${a}${b}${c} is a right angle\n∠${d}${e}${f} is a right angle`,
+                    prove: `∠${a}${b}${c} ≅ ∠${d}${e}${f}`
+                };
+            } else if (type === 'single_right') {
+                const [p, q, r] = pickLetters(3);
+                const splitMode = randInt(1, 2);
+                if (splitMode === 1) {
+                    problem = {
+                        given: `∠${p}${q}${r} is a right angle`,
+                        prove: `m∠${p}${q}${r} = 90°`
+                    };
+                } else {
+                    const a1 = randInt(20, 70);
+                    problem = {
+                        given: `∠${p}${q}${r} is a right angle\nm∠1 = ${a1}°`,
+                        prove: `m∠2 = ${90 - a1}°`
+                    };
+                }
+            } else if (type === 'complementary') {
+                const n1 = randInt(1, 4);
+                const n2 = n1 + randInt(1, 4);
+                const variant = randInt(1, 3);
+                if (variant === 1) {
+                    problem = {
+                        given: `∠${n1} and ∠${n2} are complementary angles`,
+                        prove: `m∠${n1} + m∠${n2} = 90°`
+                    };
+                } else if (variant === 2) {
+                    const v = randInt(18, 72);
+                    problem = {
+                        given: `∠${n1} and ∠${n2} are complementary angles\nm∠${n1} = ${v}°`,
+                        prove: `m∠${n2} = ${90 - v}°`
+                    };
+                } else {
+                    const n3 = n2 + randInt(1, 3);
+                    problem = {
+                        given: `∠${n1} and ∠${n2} are complementary\n∠${n2} and ∠${n3} are complementary`,
+                        prove: `∠${n1} ≅ ∠${n3}`
+                    };
+                }
+            } else if (type === 'linear_pair') {
+                const [p, q, r] = pickLetters(3);
+                const variant = randInt(1, 2);
+                const a1 = randInt(35, 145);
+                if (variant === 1) {
+                    problem = {
+                        given: `∠1 and ∠2 form a linear pair\nm∠1 = ${a1}°`,
+                        prove: `m∠2 = ${180 - a1}°`
+                    };
+                } else {
+                    problem = {
+                        given: `∠${p}${q}${r} is a straight angle`,
+                        prove: `∠1 is supplementary to ∠2`
+                    };
+                }
+            } else if (type === 'vertical') {
+                const n1 = randInt(1, 4);
+                const n2 = n1 + 2;
+                const withMeasure = randInt(0, 1) === 1;
+                if (withMeasure) {
+                    const val = randInt(32, 148);
+                    problem = {
+                        given: `∠${n1} and ∠${n2} are vertical angles\nm∠${n1} = ${val}°`,
+                        prove: `m∠${n2} = ${val}°`
+                    };
+                } else {
+                    problem = {
+                        given: `∠${n1} and ∠${n2} are vertical angles`,
+                        prove: `∠${n1} ≅ ∠${n2}`
+                    };
+                }
+            } else if (type === 'parallel') {
+                const lines = [['j', 'k'], ['p', 'q'], ['r', 's'], ['u', 'v']][randInt(0, 3)];
+                const relType = randInt(1, 3);
+                const val = randInt(44, 136);
+                if (relType === 1) {
+                    problem = {
+                        given: `Line ${lines[0]} ∥ Line ${lines[1]}\n∠1 and ∠5 are corresponding angles\nm∠1 = ${val}°`,
+                        prove: `m∠5 = ${val}°`
+                    };
+                } else if (relType === 2) {
+                    problem = {
+                        given: `Line ${lines[0]} ∥ Line ${lines[1]}\n∠3 and ∠6 are alternate interior angles\nm∠3 = ${val}°`,
+                        prove: `m∠6 = ${val}°`
+                    };
+                } else {
+                    problem = {
+                        given: `Line ${lines[0]} ∥ Line ${lines[1]}\n∠4 and ∠6 are same side interior angles\nm∠4 = ${val}°`,
+                        prove: `m∠6 = ${180 - val}°`
+                    };
+                }
+            } else if (type === 'midpoint') {
+                const [a, m, b, d] = pickLetters(4);
+                const variant = randInt(1, 3);
+                if (variant === 1) {
+                    problem = {
+                        given: `${m} is the midpoint of ${a}${b}`,
+                        prove: `${a}${m} = ${m}${b}`
+                    };
+                } else if (variant === 2) {
+                    const seg1 = randInt(4, 15);
+                    const seg2 = randInt(5, 18);
+                    problem = {
+                        given: `${m} is between ${a} and ${b}\n${a}${m} = ${seg1}\n${m}${b} = ${seg2}`,
+                        prove: `${a}${b} = ${seg1 + seg2}`
+                    };
+                } else {
+                    problem = {
+                        given: `${m}${d} bisects ∠${a}${m}${b}`,
+                        prove: `∠${a}${m}${d} ≅ ∠${d}${m}${b}`
+                    };
+                }
+            } else if (type === 'triangles') {
+                const [a, b, c, d, e, f] = pickLetters(6);
+                const post = randInt(1, 4);
+                if (post === 1) {
+                    const useCpctc = randInt(0, 1) === 1;
+                    problem = {
+                        given: `${a}${b} ≅ ${d}${e}\n∠${b} ≅ ∠${e}\n${b}${c} ≅ ${e}${f}`,
+                        prove: useCpctc ? `∠${a} ≅ ∠${d}` : `△${a}${b}${c} ≅ △${d}${e}${f}`
+                    };
+                } else if (post === 2) {
+                    problem = {
+                        given: `${a}${b} ≅ ${d}${e}\n${b}${c} ≅ ${e}${f}\n${a}${c} ≅ ${d}${f}`,
+                        prove: `△${a}${b}${c} ≅ △${d}${e}${f}`
+                    };
+                } else if (post === 3) {
+                    problem = {
+                        given: `∠${a} ≅ ∠${d}\n${a}${b} ≅ ${d}${e}\n∠${b} ≅ ∠${e}`,
+                        prove: `△${a}${b}${c} ≅ △${d}${e}${f}`
+                    };
+                } else {
+                    problem = {
+                        given: `${a}${b} ≅ ${c}${b}\n∠${a}${b}${d} ≅ ∠${c}${b}${d}`,
+                        prove: `△${a}${b}${d} ≅ △${c}${b}${d}`
+                    };
+                }
+            } else {
+                const vars = ['x', 'n', 't', 'k'];
+                const v = vars[randInt(0, vars.length - 1)];
+                const sol = randInt(2, 12);
+                const a = randInt(2, 5);
+                const b = randInt(1, 6);
+                const c = randInt(1, a - 1);
+                const d = a * (sol - b) - c * sol;
+                const rhs = d >= 0 ? `${c === 1 ? '' : c}${v} + ${d}` : `${c === 1 ? '' : c}${v} - ${Math.abs(d)}`;
+                problem = {
+                    given: `${a}(${v} - ${b}) = ${rhs}`,
+                    prove: `${v} = ${sol}`
+                };
+            }
+
+            if (state.blankProveMode) {
+                problem.prove = '';
+            }
+            return problem;
+        }
+
+        /* ==========================================================================
+           4. UNIVERSAL STATEMENT NORMALIZER & FORWARD-CHAINING DEDUCTIVE ENGINE
+           ========================================================================== */
+        function normalizeText(raw) {
+            return (raw || '')
+                .trim()
+                .replace(/\bcomplimentary\b/gi, 'complementary')
+                .replace(/\bsupplimentary\b/gi, 'supplementary')
+                .replace(/\bangle\s*/gi, '∠')
+                .replace(/\bmeasure\s+of\s*∠/gi, 'm∠')
+                .replace(/\btriangle\s*/gi, '△')
+                .replace(/\b(is\s+congruent\s+to|congruent\s+to|cong)\b/gi, '≅')
+                .replace(/\b(is\s+perpendicular\s+to|perpendicular\s+to|perp)\b/gi, '⊥')
+                .replace(/\b(is\s+parallel\s+to|parallel\s+to|parallel)\b/gi, '∥')
+                .replace(/\bdegrees?\b/gi, '°')
+                .replace(/\s+/g, ' ')
+                .trim();
+        }
+
+        function canonicalKey(stmt) {
+            let s = normalizeText(stmt)
+                .replace(/°/g, '')
+                .replace(/\bm∠/g, '∠')
+                .replace(/\s+/g, ' ')
+                .trim();
+
+            // Normalize "∠1 is complementary to ∠2" <-> "∠1 and ∠2 are complementary"
+            let m = s.match(/^∠([A-Za-z0-9]+)\s+(?:is\s+)?complementary\s+(?:to\s+|with\s+)?∠([A-Za-z0-9]+)$/i);
+            if (m) {
+                const pair = [m[1].toUpperCase(), m[2].toUpperCase()].sort();
+                return `COMP(${pair[0]},${pair[1]})`;
+            }
+            m = s.match(/^∠([A-Za-z0-9]+)\s+and\s+∠([A-Za-z0-9]+)\s+are\s+complementary$/i);
+            if (m) {
+                const pair = [m[1].toUpperCase(), m[2].toUpperCase()].sort();
+                return `COMP(${pair[0]},${pair[1]})`;
+            }
+
+            // Normalize supplementary
+            m = s.match(/^∠([A-Za-z0-9]+)\s+(?:is\s+)?supplementary\s+(?:to\s+|with\s+)?∠([A-Za-z0-9]+)$/i);
+            if (m) {
+                const pair = [m[1].toUpperCase(), m[2].toUpperCase()].sort();
+                return `SUPP(${pair[0]},${pair[1]})`;
+            }
+            m = s.match(/^∠([A-Za-z0-9]+)\s+and\s+∠([A-Za-z0-9]+)\s+are\s+supplementary$/i);
+            if (m) {
+                const pair = [m[1].toUpperCase(), m[2].toUpperCase()].sort();
+                return `SUPP(${pair[0]},${pair[1]})`;
+            }
+
+            // Normalize equations & congruences: A = B or A ≅ B
+            m = s.match(/^(.+?)\s*(=|≅)\s*(.+)$/);
+            if (m) {
+                const lhs = m[1].replace(/\s+/g, '');
+                const op = m[2];
+                const rhs = m[3].replace(/\s+/g, '');
+                return `REL:${lhs}${op}${rhs}`;
+            }
+
+            return `RAW:${s.toLowerCase()}`;
+        }
+
+        function reverseAngleName(name) {
+            if (name.length === 3) return name[2] + name[1] + name[0];
+            return name;
+        }
+
+        function reverseSegName(name) {
+            if (name.length === 2) return name[1] + name[0];
+            return name;
+        }
+
+        // Checks if two statements match semantically (handling symmetric & reversed point names)
+        function statementsMatch(cand, goal) {
+            if (!cand || !goal) return false;
+            if (canonicalKey(cand) === canonicalKey(goal)) return true;
+
+            const cNorm = normalizeText(cand).replace(/°/g, '').replace(/\s+/g, '');
+            const gNorm = normalizeText(goal).replace(/°/g, '').replace(/\s+/g, '');
+            if (cNorm === gNorm) return true;
+
+            // Check symmetric A = B vs B = A and A ≅ B vs B ≅ A
+            const mC = cNorm.match(/^(.+?)(=|≅)(.+)$/);
+            const mG = gNorm.match(/^(.+?)(=|≅)(.+)$/);
+            if (mC && mG && mC[2] === mG[2]) {
+                const stripM = (x) => x.replace(/^m∠/, '∠');
+                const cL = stripM(mC[1]), cR = stripM(mC[3]);
+                const gL = stripM(mG[1]), gR = stripM(mG[3]);
+                if ((cL === gL && cR === gR) || (cL === gR && cR === gL)) return true;
+
+                // Reversed 2-letter segment or 3-letter angle names
+                const revTok = (t) => {
+                    if (t.startsWith('∠')) return '∠' + reverseAngleName(t.slice(1));
+                    if (/^[A-Z]{2}$/.test(t)) return reverseSegName(t);
+                    return t;
+                };
+                const cLRev = revTok(cL), cRRev = revTok(cR);
+                if ((cLRev === gL && cR === gR) || (cL === gL && cRRev === gR) || (cLRev === gL && cRRev === gR)) return true;
+                if ((cLRev === gR && cR === gL) || (cL === gR && cRRev === gL) || (cLRev === gR && cRRev === gL)) return true;
+            }
+            return false;
+        }
+
+        /* ==========================================================================
+           5. ALGEBRAIC EQUATION STEP SOLVER (FOR ALGEBRAIC PROOFS)
+           ========================================================================== */
+        function solveAlgebraicProofSteps(eqStr) {
+            const parts = eqStr.split('=');
+            if (parts.length !== 2) return null;
+            const lhsRaw = parts[0].trim();
+            const rhsRaw = parts[1].trim();
+            const varMatch = eqStr.match(/[a-zA-Z]/);
+            if (!varMatch) return null;
+            const v = varMatch[0];
+
+            // Parse linear expression a*v + b
+            function evalLinearAt(expr, val) {
+                const prepared = expr
+                    .replace(new RegExp(`(\\d)\\s*(${v}|\\()`, 'gi'), '$1*$2')
+                    .replace(new RegExp(`\\)\\s*(${v}|\\d|\\()`, 'gi'), ')*$1')
+                    .replace(new RegExp(`\\b${v}\\b`, 'g'), `(${val})`);
+                if (!/^[0-9+\-*/().\s]+$/.test(prepared)) return null;
+                try {
+                    const res = Function(`"use strict"; return (${prepared});`)();
+                    return typeof res === 'number' && Number.isFinite(res) ? res : null;
+                } catch {
+                    return null;
+                }
+            }
+
+            const l0 = evalLinearAt(lhsRaw, 0);
+            const l1 = evalLinearAt(lhsRaw, 1);
+            const r0 = evalLinearAt(rhsRaw, 0);
+            const r1 = evalLinearAt(rhsRaw, 1);
+            if (l0 === null || l1 === null || r0 === null || r1 === null) return null;
+
+            const m1 = Math.round((l1 - l0) * 1e6) / 1e6;
+            const c1 = Math.round(l0 * 1e6) / 1e6;
+            const m2 = Math.round((r1 - r0) * 1e6) / 1e6;
+            const c2 = Math.round(r0 * 1e6) / 1e6;
+
+            const fmtLin = (m, c) => {
+                const terms = [];
+                if (m !== 0) terms.push(m === 1 ? v : (m === -1 ? `-${v}` : `${m}${v}`));
+                if (c !== 0 || terms.length === 0) {
+                    if (terms.length === 0) terms.push(`${c}`);
+                    else terms.push(c > 0 ? `+ ${c}` : `- ${Math.abs(c)}`);
+                }
+                return terms.join(' ');
+            };
+
+            const steps = [];
+            steps.push({ statement: `${lhsRaw} = ${rhsRaw}`, reason: 'Given', parents: [] });
+
+            const simplified = `${fmtLin(m1, c1)} = ${fmtLin(m2, c2)}`;
+            if (simplified !== `${lhsRaw} = ${rhsRaw}`) {
+                const reason = eqStr.includes('(') ? 'Distributive Property' : 'Combine Like Terms';
+                steps.push({ statement: simplified, reason, parents: [steps.length - 1] });
+            }
+
+            let curM1 = m1, curC1 = c1, curM2 = m2, curC2 = c2;
+            if (curM2 !== 0) {
+                curM1 = Math.round((curM1 - curM2) * 1e6) / 1e6;
+                const reason = curM2 > 0 ? 'Subtraction Property of Equality' : 'Addition Property of Equality';
+                curM2 = 0;
+                steps.push({
+                    statement: `${fmtLin(curM1, curC1)} = ${fmtLin(0, curC2)}`,
+                    reason,
+                    parents: [steps.length - 1]
+                });
+            }
+
+            if (curC1 !== 0 && curM1 !== 0) {
+                curC2 = Math.round((curC2 - curC1) * 1e6) / 1e6;
+                const reason = curC1 > 0 ? 'Subtraction Property of Equality' : 'Addition Property of Equality';
+                curC1 = 0;
+                steps.push({
+                    statement: `${fmtLin(curM1, 0)} = ${curC2}`,
+                    reason,
+                    parents: [steps.length - 1]
+                });
+            }
+
+            if (curM1 !== 0 && curM1 !== 1) {
+                const sol = Math.round((curC2 / curM1) * 1e6) / 1e6;
+                steps.push({
+                    statement: `${v} = ${sol}`,
+                    reason: 'Division Property of Equality',
+                    parents: [steps.length - 1]
+                });
+            }
+
+            return steps;
+        }
+
+        /* ==========================================================================
+           6. FORWARD-CHAINING DEDUCTIVE PROOF SOLVER & AUTO-DISCOVERY ENGINE
+           ========================================================================== */
+        function scoreDiscoveredNode(node, totalNodes) {
+            let score = node.id * 2;
+            const s = node.statement;
+            const r = node.reason;
+            if (r === 'Given') return -100;
+            // Prioritize meaningful theorem conclusions over trivial symmetric flips
+            if (/^△[A-Z]{3}\s*≅\s*△[A-Z]{3}$/.test(s)) score += 90;
+            if (r.includes('CPCTC')) score += 85;
+            if (r === 'Transitive Property') score += 80;
+            if (r === 'Right Angle Congruence Theorem') score += 78;
+            if (r === 'Congruent Supplements' || r === 'Congruent Complements') score += 76;
+            if (r === 'Definition of Vertical Angles' && s.includes('≅')) score += 72;
+            if (r === 'Definition of Midpoint' || r === 'Definition of Angle Bisector') score += 70;
+            if (r === 'Segment Addition Postulate' || r === 'Angle Addition Postulate') score += 68;
+            if (r === 'Subtraction Property of Equality' || r === 'Addition Property of Equality') score += 75;
+            if (r === 'Definition of Complementary Angles' || r === 'Definition of Supplementary Angles') score += 66;
+            if (r === 'Definition of a Right Angle' && s.includes('90°')) score += 64;
+            if (r === 'Symmetric Property') score -= 35;
+            return score;
+        }
+
+        function solveGeometryProof(rawGivenText, rawProveText) {
+            const givenLines = rawGivenText
+                .split(/[\n;]+/)
+                .map(s => normalizeText(s))
+                .filter(Boolean);
+            const proveGoal = normalizeText(rawProveText);
+            const isAutoDiscover = !proveGoal;
+
+            if (givenLines.length === 0) {
+                throw new Error("Enter at least one Given statement (or click a generator button).");
+            }
+
+            // Check if this is a standalone Algebraic Proof (e.g. Given: 3(x - 2) = x + 8, Prove: x = 7 or blank)
+            if (givenLines.length === 1 && !givenLines[0].includes('∠') && !givenLines[0].includes('△') && !givenLines[0].includes('≅') && givenLines[0].includes('=')) {
+                const algSteps = solveAlgebraicProofSteps(givenLines[0]);
+                if (algSteps && algSteps.length > 0) {
+                    const lastStmt = algSteps[algSteps.length - 1].statement;
+                    const effectiveGoal = isAutoDiscover ? lastStmt : proveGoal;
+                    const reached = isAutoDiscover ? true : statementsMatch(lastStmt, proveGoal);
+                    const discoveredList = algSteps.slice(1).map(st => st.statement);
+                    return {
+                        success: reached,
+                        autoDiscovered: isAutoDiscover,
+                        steps: algSteps,
+                        discoveredConclusions: discoveredList,
+                        diagramType: 'algebraic',
+                        meta: { equation: givenLines[0], solution: lastStmt, goal: effectiveGoal },
+                        goal: effectiveGoal
+                    };
+                }
+            }
+
+            // Build Deductive Fact Graph: each node has { id, statement, reason, parents: number[] }
+            const nodes = [];
+            const seenKeys = new Set();
+
+            function addFact(statement, reason, parents = []) {
+                const norm = normalizeText(statement);
+                const key = canonicalKey(norm);
+                if (seenKeys.has(key)) return null;
+                seenKeys.add(key);
+                const node = { id: nodes.length, statement: norm, reason, parents };
+                nodes.push(node);
+                return node;
+            }
+
+            // Seed Given statements
+            givenLines.forEach(g => addFact(g, 'Given', []));
+
+            // Track parsed geometric entities for diagram rendering
+            const meta = {
+                angles: {},        // angleName -> numeric degree
+                rightAngles: [],
+                straightAngles: [],
+                compPairs: [],
+                suppPairs: [],
+                linearPairs: [],
+                verticalPairs: [],
+                parallelLines: [],
+                transversalRel: null,
+                midpoint: null,
+                between: null,
+                angleBisector: null,
+                perpBisector: null,
+                isosceles: null,
+                congruentSegs: [],
+                congruentAngles: [],
+                congruentTriangles: null,
+                transitiveChain: null,
+                equalityVals: {}
+            };
+
+            // Iteratively apply deductive inference rules until deductive closure
+            let changed = true;
+            let guard = 0;
+
+            while (changed && guard < 18) {
+                changed = false;
+                guard++;
+                const snapshot = [...nodes];
+
+                for (let i = 0; i < snapshot.length; i++) {
+                    const f = snapshot[i];
+                    const s = f.statement;
+
+                    // 1. Numeric angle value: m∠X = 38° or ∠X = 38°
+                    let m = s.match(/^m?∠([A-Za-z0-9]+)\s*=\s*(\d+(?:\.\d+)?)°?$/);
+                    if (m) {
+                        const ang = m[1].toUpperCase();
+                        const val = parseFloat(m[2]);
+                        meta.angles[ang] = val;
+                        if (val === 90) {
+                            if (addFact(`∠${ang} is a right angle`, 'Definition of a Right Angle', [f.id])) changed = true;
+                        }
+                        if (val === 180) {
+                            if (addFact(`∠${ang} is a straight angle`, 'Definition of a Straight Angle', [f.id])) changed = true;
+                        }
+                    }
+
+                    // 2. Numeric segment or variable value: AB = 7
+                    m = s.match(/^([A-Z]{2})\s*=\s*(\d+(?:\.\d+)?)$/);
+                    if (m) {
+                        meta.equalityVals[m[1]] = parseFloat(m[2]);
+                    }
+
+                    // 3. Right angle: ∠XYZ is a right angle
+                    m = s.match(/^∠([A-Za-z0-9]+)\s+is\s+a\s+right\s+angle$/i);
+                    if (m) {
+                        const ang = m[1].toUpperCase();
+                        if (!meta.rightAngles.includes(ang)) meta.rightAngles.push(ang);
+                        meta.angles[ang] = 90;
+                        if (addFact(`m∠${ang} = 90°`, 'Definition of a Right Angle', [f.id])) changed = true;
+                        // Only invoke Angle Addition Postulate when interior sub-angles (∠1, ∠2) exist or are referenced
+                        const hasSubAngles = snapshot.some(n => /∠[12]\b/.test(n.statement)) || /∠[12]\b/.test(proveGoal);
+                        if (ang.length === 3 && hasSubAngles) {
+                            if (addFact(`m∠1 + m∠2 = m∠${ang}`, 'Angle Addition Postulate', [f.id])) changed = true;
+                        }
+                    }
+
+                    // 4. Straight angle: ∠ABC is a straight angle
+                    m = s.match(/^∠([A-Za-z0-9]+)\s+is\s+a\s+straight\s+angle$/i);
+                    if (m) {
+                        const ang = m[1].toUpperCase();
+                        if (!meta.straightAngles.includes(ang)) meta.straightAngles.push(ang);
+                        meta.angles[ang] = 180;
+                        if (addFact(`m∠${ang} = 180°`, 'Definition of a Straight Angle', [f.id])) changed = true;
+                        if (ang.length === 3) {
+                            if (addFact(`m∠1 + m∠2 = m∠${ang}`, 'Angle Addition Postulate', [f.id])) changed = true;
+                        }
+                    }
+
+                    // 5. Linear pair: ∠1 and ∠2 form a linear pair
+                    m = s.match(/^∠([A-Za-z0-9]+)\s+and\s+∠([A-Za-z0-9]+)\s+form\s+a\s+linear\s+pair$/i);
+                    if (m) {
+                        const a1 = m[1].toUpperCase(), a2 = m[2].toUpperCase();
+                        meta.linearPairs.push([a1, a2]);
+                        if (addFact(`∠${a1} and ∠${a2} are supplementary`, 'Definition of a Linear Pair', [f.id])) changed = true;
+                    }
+
+                    // 6. Complementary angles: ∠1 and ∠2 are complementary (or ∠1 is complementary to ∠2)
+                    m = s.match(/^∠([A-Za-z0-9]+)\s+(?:and\s+∠([A-Za-z0-9]+)\s+are|is)\s+complementary(?:\s+(?:to|with)\s+∠([A-Za-z0-9]+))?(?:\s+angles)?$/i);
+                    if (m) {
+                        const a1 = m[1].toUpperCase();
+                        const a2 = (m[2] || m[3] || '').toUpperCase();
+                        if (a2) {
+                            if (!meta.compPairs.some(p => p[0] === a1 && p[1] === a2)) meta.compPairs.push([a1, a2]);
+                            if (addFact(`m∠${a1} + m∠${a2} = 90°`, 'Definition of Complementary Angles', [f.id])) changed = true;
+                        }
+                    }
+
+                    // 7. Supplementary angles: ∠1 and ∠2 are supplementary (or ∠1 is supplementary to ∠2)
+                    m = s.match(/^∠([A-Za-z0-9]+)\s+(?:and\s+∠([A-Za-z0-9]+)\s+are|is)\s+supplementary(?:\s+(?:to|with)\s+∠([A-Za-z0-9]+))?(?:\s+angles)?$/i);
+                    if (m) {
+                        const a1 = m[1].toUpperCase();
+                        const a2 = (m[2] || m[3] || '').toUpperCase();
+                        if (a2) {
+                            if (!meta.suppPairs.some(p => p[0] === a1 && p[1] === a2)) meta.suppPairs.push([a1, a2]);
+                            if (addFact(`m∠${a1} + m∠${a2} = 180°`, 'Definition of Supplementary Angles', [f.id])) changed = true;
+                        }
+                    }
+
+                    // 8. Sum equals 90° -> Complementary Angles
+                    m = s.match(/^m?∠([A-Za-z0-9]+)\s*\+\s*m?∠([A-Za-z0-9]+)\s*=\s*90°?$/);
+                    if (m) {
+                        const a1 = m[1].toUpperCase(), a2 = m[2].toUpperCase();
+                        if (!meta.compPairs.some(p => p[0] === a1 && p[1] === a2)) meta.compPairs.push([a1, a2]);
+                        if (addFact(`∠${a1} is complementary to ∠${a2}`, 'Definition of Complementary Angles', [f.id])) changed = true;
+                    }
+
+                    // 9. Sum equals 180° -> Supplementary Angles
+                    m = s.match(/^m?∠([A-Za-z0-9]+)\s*\+\s*m?∠([A-Za-z0-9]+)\s*=\s*180°?$/);
+                    if (m) {
+                        const a1 = m[1].toUpperCase(), a2 = m[2].toUpperCase();
+                        if (!meta.suppPairs.some(p => p[0] === a1 && p[1] === a2)) meta.suppPairs.push([a1, a2]);
+                        if (addFact(`∠${a1} is supplementary to ∠${a2}`, 'Definition of Supplementary Angles', [f.id])) changed = true;
+                    }
+
+                    // 10. Vertical angles: ∠1 and ∠2 are vertical angles
+                    m = s.match(/^∠([A-Za-z0-9]+)\s+and\s+∠([A-Za-z0-9]+)\s+are\s+vertical\s+angles$/i);
+                    if (m) {
+                        const a1 = m[1].toUpperCase(), a2 = m[2].toUpperCase();
+                        meta.verticalPairs.push([a1, a2]);
+                        if (addFact(`∠${a1} ≅ ∠${a2}`, 'Definition of Vertical Angles', [f.id])) changed = true;
+                        if (addFact(`m∠${a1} = m∠${a2}`, 'Definition of Vertical Angles', [f.id])) changed = true;
+                    }
+
+                    // 11. Parallel lines + Transversal angle relationships
+                    m = s.match(/^(?:Line\s+)?([A-Za-z0-9]+)\s*∥\s*(?:Line\s+)?([A-Za-z0-9]+)$/i);
+                    if (m) {
+                        meta.parallelLines = [m[1], m[2]];
+                    }
+
+                    m = s.match(/^∠([A-Za-z0-9]+)\s+and\s+∠([A-Za-z0-9]+)\s+are\s+(corresponding|alternate\s+interior|alternate\s+exterior|same\s+side\s+interior|same\s+side\s+exterior)\s+angles$/i);
+                    if (m) {
+                        const a1 = m[1].toUpperCase(), a2 = m[2].toUpperCase();
+                        const rel = m[3].toLowerCase().replace(/\s+/g, ' ');
+                        meta.transversalRel = { a1, a2, rel };
+                        const parNode = snapshot.find(n => /∥/.test(n.statement));
+                        const parents = parNode ? [parNode.id, f.id] : [f.id];
+
+                        if (rel === 'corresponding') {
+                            const rName = 'Corresponding Angles Congruent (lines must be parallel)';
+                            if (addFact(`∠${a1} ≅ ∠${a2}`, rName, parents)) changed = true;
+                            if (addFact(`m∠${a1} = m∠${a2}`, rName, parents)) changed = true;
+                        } else if (rel === 'alternate interior') {
+                            const rName = 'Alternate Interior Angles Congruent (parallel lines)';
+                            if (addFact(`∠${a1} ≅ ∠${a2}`, rName, parents)) changed = true;
+                            if (addFact(`m∠${a1} = m∠${a2}`, rName, parents)) changed = true;
+                        } else if (rel === 'alternate exterior') {
+                            const rName = 'Alternate Exterior Angles Congruent (parallel lines)';
+                            if (addFact(`∠${a1} ≅ ∠${a2}`, rName, parents)) changed = true;
+                            if (addFact(`m∠${a1} = m∠${a2}`, rName, parents)) changed = true;
+                        } else if (rel === 'same side interior') {
+                            const rName = 'Same Side Interior Angles Supplementary (parallel lines)';
+                            if (addFact(`∠${a1} and ∠${a2} are supplementary`, rName, parents)) changed = true;
+                        } else if (rel === 'same side exterior') {
+                            const rName = 'Same Side Exterior Angles Supplementary (parallel lines)';
+                            if (addFact(`∠${a1} and ∠${a2} are supplementary`, rName, parents)) changed = true;
+                        }
+                    }
+
+                    // 12. Definition of Midpoint: N is the midpoint of PR
+                    m = s.match(/^([A-Z])\s+is\s+(?:the\s+)?midpoint\s+of\s+([A-Z])([A-Z])$/i);
+                    if (m) {
+                        const mid = m[1].toUpperCase(), p1 = m[2].toUpperCase(), p2 = m[3].toUpperCase();
+                        meta.midpoint = { p1, mid, p2 };
+                        if (addFact(`${p1}${mid} = ${mid}${p2}`, 'Definition of Midpoint', [f.id])) changed = true;
+                        if (addFact(`${p1}${mid} ≅ ${mid}${p2}`, 'Definition of Congruent Segments', [f.id])) changed = true;
+                    }
+
+                    // 13. Segment Addition Postulate: B is between A and C
+                    m = s.match(/^([A-Z])\s+is\s+between\s+([A-Z])\s+and\s+([A-Z])$/i);
+                    if (m) {
+                        const mid = m[1].toUpperCase(), p1 = m[2].toUpperCase(), p2 = m[3].toUpperCase();
+                        meta.between = { p1, mid, p2 };
+                        if (addFact(`${p1}${mid} + ${mid}${p2} = ${p1}${p2}`, 'Segment Addition Postulate', [f.id])) changed = true;
+                    }
+
+                    // 14. Angle Bisector: BD bisects ∠ABC or ∠ABC is bisected by BD
+                    m = s.match(/^([A-Z]{2})\s+bisects\s+∠([A-Z])([A-Z])([A-Z])$/i) ||
+                        s.match(/^∠([A-Z])([A-Z])([A-Z])\s+is\s+bisected\s+by\s+([A-Z]{2})$/i);
+                    if (m) {
+                        const isPassive = s.toLowerCase().includes('is bisected by');
+                        const ray = (isPassive ? m[4] : m[1]).toUpperCase();
+                        const a = (isPassive ? m[1] : m[2]).toUpperCase();
+                        const b = (isPassive ? m[2] : m[3]).toUpperCase();
+                        const c = (isPassive ? m[3] : m[4]).toUpperCase();
+                        const d = ray[0] === b ? ray[1] : ray[0];
+                        meta.angleBisector = { a, b, c, d };
+                        if (addFact(`∠${a}${b}${d} ≅ ∠${d}${b}${c}`, 'Definition of Angle Bisector', [f.id])) changed = true;
+                        if (addFact(`m∠${a}${b}${d} = m∠${d}${b}${c}`, 'Definition of Angle Bisector', [f.id])) changed = true;
+                    }
+
+                    // 15. Perpendicular Bisector: XY is a perpendicular bisector of AB at W
+                    m = s.match(/^([A-Z]{2})\s+is\s+a\s+perpendicular\s+bisector\s+of\s+([A-Z])([A-Z])\s+at\s+([A-Z])$/i);
+                    if (m) {
+                        const line = m[1].toUpperCase();
+                        const a = m[2].toUpperCase(), b = m[3].toUpperCase(), w = m[4].toUpperCase();
+                        meta.perpBisector = { x: line[0], y: line[1], a, b, w };
+                        if (addFact(`∠${a}${w}${line[0]} is a right angle`, 'Definition of a Perpendicular Bisector', [f.id])) changed = true;
+                        if (addFact(`∠${line[0]}${w}${b} is a right angle`, 'Definition of a Perpendicular Bisector', [f.id])) changed = true;
+                        if (addFact(`${a}${w} = ${w}${b}`, 'Definition of Bisector', [f.id])) changed = true;
+                        if (addFact(`${a}${w} ≅ ${w}${b}`, 'Definition of Congruent Segments', [f.id])) changed = true;
+                    }
+
+                    // 16. Angle Addition Postulate: Point D is in the interior of ∠ABC
+                    m = s.match(/^(?:Point\s+)?([A-Z])\s+is\s+(?:in|on)\s+the\s+interior\s+of\s+∠([A-Z])([A-Z])([A-Z])$/i);
+                    if (m) {
+                        const d = m[1].toUpperCase(), a = m[2].toUpperCase(), b = m[3].toUpperCase(), c = m[4].toUpperCase();
+                        meta.angleBisector = { a, b, c, d, isGeneralInterior: true };
+                        if (addFact(`m∠${a}${b}${d} + m∠${d}${b}${c} = m∠${a}${b}${c}`, 'Angle Addition Postulate', [f.id])) changed = true;
+                    }
+
+                    // 17. Isosceles Triangle: △ABC is isosceles with AB ≅ AC
+                    m = s.match(/^△([A-Z]{3})\s+is\s+isosceles(?:\s+with\s+([A-Z]{2})\s*≅\s*([A-Z]{2}))?$/i);
+                    if (m) {
+                        const tri = m[1].toUpperCase();
+                        meta.isosceles = { tri, s1: m[2]?.toUpperCase(), s2: m[3]?.toUpperCase() };
+                        if (m[2] && m[3]) {
+                            const s1 = m[2].toUpperCase(), s2 = m[3].toUpperCase();
+                            const opp1 = tri.split('').find(ch => !s1.includes(ch));
+                            const opp2 = tri.split('').find(ch => !s2.includes(ch));
+                            if (opp1 && opp2) {
+                                if (addFact(`∠${opp1} ≅ ∠${opp2}`, 'Definition of Isosceles Triangle', [f.id])) changed = true;
+                            }
+                        } else {
+                            if (addFact(`∠${tri[1]} ≅ ∠${tri[2]}`, 'Definition of Isosceles Triangle', [f.id])) changed = true;
+                        }
+                    }
+
+                    // 18. Congruent <-> Equal Conversions & Symmetric Property
+                    m = s.match(/^m∠([A-Za-z0-9]+)\s*=\s*m∠([A-Za-z0-9]+)$/);
+                    if (m) {
+                        const a1 = m[1].toUpperCase(), a2 = m[2].toUpperCase();
+                        meta.congruentAngles.push([a1, a2]);
+                        if (addFact(`∠${a1} ≅ ∠${a2}`, 'Definition of Congruent Angles', [f.id])) changed = true;
+                    }
+                    m = s.match(/^∠([A-Za-z0-9]+)\s*≅\s*∠([A-Za-z0-9]+)$/);
+                    if (m) {
+                        const a1 = m[1].toUpperCase(), a2 = m[2].toUpperCase();
+                        meta.congruentAngles.push([a1, a2]);
+                        if (addFact(`m∠${a1} = m∠${a2}`, 'Definition of Congruent Angles', [f.id])) changed = true;
+                        if (addFact(`∠${a2} ≅ ∠${a1}`, 'Symmetric Property', [f.id])) changed = true;
+                    }
+                    m = s.match(/^([A-Z]{2})\s*=\s*([A-Z]{2})$/);
+                    if (m) {
+                        const s1 = m[1].toUpperCase(), s2 = m[2].toUpperCase();
+                        meta.congruentSegs.push([s1, s2]);
+                        if (addFact(`${s1} ≅ ${s2}`, 'Definition of Congruent Segments', [f.id])) changed = true;
+                        if (addFact(`${s2} = ${s1}`, 'Symmetric Property', [f.id])) changed = true;
+                    }
+                    m = s.match(/^([A-Z]{2})\s*≅\s*([A-Z]{2})$/);
+                    if (m) {
+                        const s1 = m[1].toUpperCase(), s2 = m[2].toUpperCase();
+                        meta.congruentSegs.push([s1, s2]);
+                        if (addFact(`${s1} = ${s2}`, 'Definition of Congruent Segments', [f.id])) changed = true;
+                        if (addFact(`${s2} ≅ ${s1}`, 'Symmetric Property', [f.id])) changed = true;
+                    }
+                }
+
+                // Multi-fact relational deductions (Substitution, Subtraction, Transitive, Right Angle Congruence, Triangle Congruence)
+                const snap2 = [...nodes];
+
+                // A. Right Angle Congruence Theorem (two right angles -> congruent)
+                const rightNodes = snap2.filter(n => /^∠([A-Za-z0-9]+)\s+is\s+a\s+right\s+angle$/i.test(n.statement));
+                if (rightNodes.length >= 2) {
+                    for (let r1 = 0; r1 < rightNodes.length; r1++) {
+                        for (let r2 = r1 + 1; r2 < rightNodes.length; r2++) {
+                            const a1 = rightNodes[r1].statement.match(/^∠([A-Za-z0-9]+)/)[1];
+                            const a2 = rightNodes[r2].statement.match(/^∠([A-Za-z0-9]+)/)[1];
+                            if (addFact(`∠${a1} ≅ ∠${a2}`, 'Right Angle Congruence Theorem', [rightNodes[r1].id, rightNodes[r2].id])) changed = true;
+                        }
+                    }
+                }
+
+                // B. Congruent Supplements & Congruent Complements
+                const suppNodes = snap2.filter(n => /^∠([A-Za-z0-9]+)\s+(?:and\s+∠([A-Za-z0-9]+)\s+are|is)\s+supplementary/i.test(n.statement));
+                for (let x = 0; x < suppNodes.length; x++) {
+                    for (let y = x + 1; y < suppNodes.length; y++) {
+                        const p1 = suppNodes[x].statement.match(/∠([A-Za-z0-9]+)/g).map(t => t.slice(1));
+                        const p2 = suppNodes[y].statement.match(/∠([A-Za-z0-9]+)/g).map(t => t.slice(1));
+                        const shared = p1.find(a => p2.includes(a));
+                        if (shared) {
+                            const o1 = p1.find(a => a !== shared);
+                            const o2 = p2.find(a => a !== shared);
+                            if (o1 && o2 && o1 !== o2) {
+                                if (addFact(`∠${o1} ≅ ∠${o2}`, 'Congruent Supplements', [suppNodes[x].id, suppNodes[y].id])) changed = true;
+                            }
+                        }
+                    }
+                }
+
+                const compNodes = snap2.filter(n => /^∠([A-Za-z0-9]+)\s+(?:and\s+∠([A-Za-z0-9]+)\s+are|is)\s+complementary/i.test(n.statement));
+                for (let x = 0; x < compNodes.length; x++) {
+                    for (let y = x + 1; y < compNodes.length; y++) {
+                        const p1 = compNodes[x].statement.match(/∠([A-Za-z0-9]+)/g).map(t => t.slice(1));
+                        const p2 = compNodes[y].statement.match(/∠([A-Za-z0-9]+)/g).map(t => t.slice(1));
+                        const shared = p1.find(a => p2.includes(a));
+                        if (shared) {
+                            const o1 = p1.find(a => a !== shared);
+                            const o2 = p2.find(a => a !== shared);
+                            if (o1 && o2 && o1 !== o2) {
+                                if (addFact(`∠${o1} ≅ ∠${o2}`, 'Congruent Complements', [compNodes[x].id, compNodes[y].id])) changed = true;
+                            }
+                        }
+                    }
+                }
+
+                // C. Transitive Property on = and ≅ (handles reversed segment endpoints e.g. AB = CD and DC = EF -> AB = EF)
+                const relNodes = snap2.filter(n => /^([^\s+]+)\s*(=|≅)\s*([^\s+]+)$/.test(n.statement));
+                const normSegToken = (tok) => /^[A-Z]{2}$/.test(tok) ? tok.split('').sort().join('') : tok;
+                for (let x = 0; x < relNodes.length; x++) {
+                    for (let y = 0; y < relNodes.length; y++) {
+                        if (x === y) continue;
+                        const m1 = relNodes[x].statement.match(/^([^\s+]+)\s*(=|≅)\s*([^\s+]+)$/);
+                        const m2 = relNodes[y].statement.match(/^([^\s+]+)\s*(=|≅)\s*([^\s+]+)$/);
+                        if (!m1 || !m2 || m1[2] !== m2[2]) continue;
+                        const bridgeMatch = m1[3] === m2[1] || normSegToken(m1[3]) === normSegToken(m2[1]);
+                        const distinctEnds = normSegToken(m1[1]) !== normSegToken(m2[3]);
+                        if (bridgeMatch && distinctEnds) {
+                            const tNode = addFact(`${m1[1]} ${m1[2]} ${m2[3]}`, 'Transitive Property', [relNodes[x].id, relNodes[y].id]);
+                            if (tNode) {
+                                changed = true;
+                                if (/^[A-Z]{2}$/.test(m1[1]) && /^[A-Z]{2}$/.test(m2[3])) {
+                                    meta.transitiveChain = [m1[1], m1[3], m2[3]];
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // D. Substitution & Arithmetic Evaluation on Equations (A + B = C)
+                const sumNodes = snap2.filter(n => /^([^\s+=]+)\s*\+\s*([^\s+=]+)\s*=\s*([^\s+=]+)$/.test(n.statement));
+                for (const sn of sumNodes) {
+                    const sm = sn.statement.match(/^([^\s+=]+)\s*\+\s*([^\s+=]+)\s*=\s*([^\s+=]+)$/);
+                    if (!sm) continue;
+                    const t1 = sm[1], t2 = sm[2], rhs = sm[3];
+
+                    // Check if any term can be substituted with a known value or another term
+                    const findValNode = (tok) => snap2.find(n => {
+                        const vm = n.statement.match(/^([^\s+=]+)\s*=\s*(\d+(?:\.\d+)?°?)$/);
+                        return vm && vm[1] === tok;
+                    });
+
+                    const v1Node = findValNode(t1);
+                    const v2Node = findValNode(t2);
+                    const vRhsNode = findValNode(rhs);
+
+                    // Substitute RHS if known (e.g., m∠1 + m∠2 = m∠PQR and m∠PQR = 90° -> m∠1 + m∠2 = 90°)
+                    if (vRhsNode && !/^\d/.test(rhs)) {
+                        const rhsVal = vRhsNode.statement.split('=')[1].trim();
+                        if (addFact(`${t1} + ${t2} = ${rhsVal}`, 'Substitution Property', [sn.id, vRhsNode.id])) changed = true;
+                    }
+
+                    // Substitute first addend if known (e.g., m∠1 + m∠2 = 90° and m∠1 = 38° -> 38° + m∠2 = 90°)
+                    if (v1Node && !/^\d/.test(t1)) {
+                        const val1 = v1Node.statement.split('=')[1].trim();
+                        const subNode = addFact(`${val1} + ${t2} = ${rhs}`, 'Substitution Property', [sn.id, v1Node.id]);
+                        if (subNode) changed = true;
+                    }
+
+                    // Substitute second addend if known
+                    if (v2Node && !/^\d/.test(t2)) {
+                        const val2 = v2Node.statement.split('=')[1].trim();
+                        const subNode = addFact(`${t1} + ${val2} = ${rhs}`, 'Substitution Property', [sn.id, v2Node.id]);
+                        if (subNode) changed = true;
+                    }
+
+                    // If both addends are numbers, combine them! (e.g., 7 + 11 = AC -> AC = 18)
+                    if (/^\d+(?:\.\d+)?°?$/.test(t1) && /^\d+(?:\.\d+)?°?$/.test(t2)) {
+                        const hasDeg = t1.includes('°') || t2.includes('°');
+                        const sum = parseFloat(t1) + parseFloat(t2);
+                        const sumStr = hasDeg ? `${sum}°` : `${sum}`;
+                        if (addFact(`${rhs} = ${sumStr}`, 'Simplify / Combine Like Terms', [sn.id])) changed = true;
+                    }
+
+                    // If 38° + m∠2 = 90° -> Subtract 38° from both sides -> m∠2 = 52°
+                    if (/^\d+(?:\.\d+)?°?$/.test(t1) && !/^\d/.test(t2) && /^\d+(?:\.\d+)?°?$/.test(rhs)) {
+                        const hasDeg = rhs.includes('°');
+                        const diff = parseFloat(rhs) - parseFloat(t1);
+                        const diffStr = hasDeg ? `${diff}°` : `${diff}`;
+                        if (addFact(`${t2} = ${diffStr}`, 'Subtraction Property of Equality', [sn.id])) changed = true;
+                    }
+
+                    // If m∠1 + 38° = 90° -> Subtract 38° from both sides -> m∠1 = 52°
+                    if (!/^\d/.test(t1) && /^\d+(?:\.\d+)?°?$/.test(t2) && /^\d+(?:\.\d+)?°?$/.test(rhs)) {
+                        const hasDeg = rhs.includes('°');
+                        const diff = parseFloat(rhs) - parseFloat(t2);
+                        const diffStr = hasDeg ? `${diff}°` : `${diff}`;
+                        if (addFact(`${t1} = ${diffStr}`, 'Subtraction Property of Equality', [sn.id])) changed = true;
+                    }
+                }
+
+                // E. Triangle Congruence Engine (SSS, SAS, ASA, AAS, HL, Reflexive Shared Side, CPCTC)
+                const triMatch = proveGoal.match(/△([A-Z]{3})\s*≅\s*△([A-Z]{3})/i) ||
+                                 (meta.congruentSegs.length >= 2 ? [null, null, null] : null);
+                if (triMatch || meta.congruentSegs.length >= 2) {
+                    let t1 = triMatch && triMatch[1] ? triMatch[1].toUpperCase() : null;
+                    let t2 = triMatch && triMatch[2] ? triMatch[2].toUpperCase() : null;
+
+                    // If Prove is CPCTC (e.g. ∠A ≅ ∠D or AC ≅ DF), infer triangle names from Given segments/angles
+                    if (!t1 || !t2) {
+                        const letters = new Set();
+                        snap2.forEach(n => {
+                            const segs = n.statement.match(/\b[A-Z]{2}\b/g) || [];
+                            segs.forEach(sg => { letters.add(sg[0]); letters.add(sg[1]); });
+                            const angs = n.statement.match(/∠([A-Z]{1,3})/g) || [];
+                            angs.forEach(ag => ag.slice(1).split('').forEach(ch => letters.add(ch)));
+                        });
+                        const arr = [...letters];
+                        if (arr.length === 6) {
+                            t1 = arr.slice(0, 3).join('');
+                            t2 = arr.slice(3, 6).join('');
+                        } else if (arr.length === 4) {
+                            // Shared side triangle pair e.g. △ABD ≅ △CBD
+                            t1 = arr[0] + arr[1] + arr[3];
+                            t2 = arr[2] + arr[1] + arr[3];
+                        }
+                    }
+
+                    if (t1 && t2 && t1.length === 3 && t2.length === 3) {
+                        const sidePairs = [
+                            [t1[0] + t1[1], t2[0] + t2[1]],
+                            [t1[1] + t1[2], t2[1] + t2[2]],
+                            [t1[0] + t1[2], t2[0] + t2[2]]
+                        ];
+                        const anglePairs = [
+                            [t1[0], t2[0]],
+                            [t1[1], t2[1]],
+                            [t1[2], t2[2]]
+                        ];
+
+                        // Check Reflexive shared side (e.g. BD = BD)
+                        sidePairs.forEach(([sA, sB]) => {
+                            if (sA === sB || reverseSegName(sA) === sB) {
+                                if (addFact(`${sA} ≅ ${sB}`, 'Reflexive Property', [])) changed = true;
+                            }
+                        });
+
+                        const hasSide = (sA, sB) => snap2.find(n => statementsMatch(n.statement, `${sA} ≅ ${sB}`));
+                        const hasAngle = (aA, aB) => snap2.find(n => {
+                            if (statementsMatch(n.statement, `∠${aA} ≅ ∠${aB}`)) return true;
+                            // Also match 3-letter angles whose middle vertex is aA / aB
+                            const m3 = n.statement.match(/^∠([A-Z])([A-Z])([A-Z])\s*≅\s*∠([A-Z])([A-Z])([A-Z])$/);
+                            if (m3 && ((m3[2] === aA && m3[5] === aB) || (m3[2] === aB && m3[5] === aA))) return true;
+                            return false;
+                        });
+
+                        const sNodes = sidePairs.map(([a, b]) => hasSide(a, b));
+                        const aNodes = anglePairs.map(([a, b]) => hasAngle(a, b));
+                        const sCount = sNodes.filter(Boolean).length;
+                        const aCount = aNodes.filter(Boolean).length;
+
+                        let triNode = null;
+                        if (sCount === 3) {
+                            triNode = addFact(`△${t1} ≅ △${t2}`, 'SSS (3 sides of triangle are congruent)', sNodes.map(n => n.id));
+                        } else if (sCount >= 2 && aCount >= 1) {
+                            // Check if included angle (SAS) or right angle HL
+                            const isSAS = (sNodes[0] && sNodes[1] && aNodes[1]) ||
+                                          (sNodes[1] && sNodes[2] && aNodes[2]) ||
+                                          (sNodes[0] && sNodes[2] && aNodes[0]);
+                            const hasRight = snap2.some(n => /right\s+angle/i.test(n.statement));
+                            if (hasRight && !isSAS) {
+                                triNode = addFact(`△${t1} ≅ △${t2}`, 'HL (congruent hypotenuse and leg in right triangle)', [...sNodes.filter(Boolean), ...aNodes.filter(Boolean)].map(n => n.id));
+                            } else {
+                                triNode = addFact(`△${t1} ≅ △${t2}`, 'SAS (1 congruent angle between 2 congruent sides)', [...sNodes.filter(Boolean), ...aNodes.filter(Boolean)].map(n => n.id));
+                            }
+                        } else if (aCount >= 2 && sCount >= 1) {
+                            const isASA = (aNodes[0] && aNodes[1] && sNodes[0]) ||
+                                          (aNodes[1] && aNodes[2] && sNodes[1]) ||
+                                          (aNodes[0] && aNodes[2] && sNodes[2]);
+                            const rName = isASA
+                                ? 'ASA (1 congruent side between 2 congruent angles)'
+                                : 'AAS (2 congruent angles then 1 congruent side after)';
+                            triNode = addFact(`△${t1} ≅ △${t2}`, rName, [...aNodes.filter(Boolean), ...sNodes.filter(Boolean)].map(n => n.id));
+                        }
+
+                        if (triNode) {
+                            changed = true;
+                            meta.congruentTriangles = { t1, t2 };
+                            // Apply CPCTC for all corresponding sides and angles
+                            sidePairs.forEach(([sA, sB]) => {
+                                if (addFact(`${sA} ≅ ${sB}`, 'CPCTC (Congruent Parts of Congruent Triangles are Congruent)', [triNode.id])) changed = true;
+                            });
+                            anglePairs.forEach(([aA, aB]) => {
+                                if (addFact(`∠${aA} ≅ ∠${aB}`, 'CPCTC (Congruent Parts of Congruent Triangles are Congruent)', [triNode.id])) changed = true;
+                            });
+                        }
+                    }
+                }
+            }
+
+            // Locate Prove Goal in deduced nodes, or auto-select the highest-ranked conclusion if Prove is blank
+            let goalNode = null;
+            if (isAutoDiscover) {
+                const deducedOnly = nodes.filter(n => n.reason !== 'Given');
+                if (deducedOnly.length > 0) {
+                    deducedOnly.sort((a, b) => scoreDiscoveredNode(b, nodes.length) - scoreDiscoveredNode(a, nodes.length));
+                    goalNode = deducedOnly[0];
+                } else {
+                    goalNode = nodes[nodes.length - 1];
+                }
+            } else {
+                goalNode = nodes.find(n => statementsMatch(n.statement, proveGoal));
+            }
+
+            const effectiveGoal = goalNode ? goalNode.statement : proveGoal;
+
+            // Collect all distinct, non-trivial auto-discovered conclusions so user can inspect or switch between them
+            const discoveredConclusions = nodes
+                .filter(n => n.reason !== 'Given' && n.reason !== 'Symmetric Property')
+                .map(n => n.statement);
+
+            // Backtrack dependency DAG from goalNode to extract minimal relevant proof chain
+            let orderedSteps = [];
+            if (goalNode) {
+                const neededIds = new Set();
+                function collectAncestors(id) {
+                    if (neededIds.has(id)) return;
+                    neededIds.add(id);
+                    const node = nodes[id];
+                    if (node && node.parents) {
+                        node.parents.forEach(pid => collectAncestors(pid));
+                    }
+                }
+                collectAncestors(goalNode.id);
+
+                // Keep all Given steps + ancestors in topological order
+                const idToNewIdx = {};
+                nodes.forEach(n => {
+                    if (neededIds.has(n.id) || n.reason === 'Given') {
+                        idToNewIdx[n.id] = orderedSteps.length;
+                        orderedSteps.push({
+                            statement: n.statement,
+                            reason: n.reason,
+                            parents: (n.parents || []).map(p => idToNewIdx[p]).filter(v => v !== undefined)
+                        });
+                    }
+                });
+            } else {
+                // Return all deduced statements if target goal couldn't be reached from Given
+                orderedSteps = nodes.map(n => ({
+                    statement: n.statement,
+                    reason: n.reason,
+                    parents: n.parents || []
+                }));
+            }
+
+            // Determine best diagram archetype for canvas rendering
+            let diagramType = 'generic';
+            if (meta.congruentTriangles || /△/.test(rawGivenText + rawProveText)) diagramType = 'triangles';
+            else if (meta.parallelLines.length > 0 || meta.transversalRel) diagramType = 'parallel';
+            else if (meta.perpBisector) diagramType = 'perp_bisector';
+            else if (meta.transitiveChain) diagramType = 'transitive_segs';
+            else if (meta.midpoint || meta.between) diagramType = 'segment';
+            else if (meta.angleBisector) diagramType = 'angle_bisector';
+            else if (meta.verticalPairs.length > 0) diagramType = 'vertical';
+            else if (meta.rightAngles.length >= 2) diagramType = 'two_right_angles';
+            else if (meta.linearPairs.length > 0 || meta.straightAngles.length > 0 || meta.suppPairs.length > 0) diagramType = 'linear_pair';
+            else if (meta.compPairs.length > 0 && meta.rightAngles.length === 0) diagramType = 'complementary_pair';
+            else if (meta.rightAngles.length === 1) diagramType = 'right_angle';
+
+            return {
+                success: Boolean(goalNode),
+                autoDiscovered: isAutoDiscover,
+                steps: orderedSteps,
+                discoveredConclusions,
+                diagramType,
+                meta,
+                goal: effectiveGoal
+            };
+        }
+
+        /* ==========================================================================
+           7. APPLICATION STATE & RENDERING CONTROLLERS
+           ========================================================================== */
+        const state = {
+            proofMode: 'two_column', // 'two_column' | 'flow_chart' | 'paragraph'
+            canvasView: 'diagram',   // 'diagram' | 'flow'
+            practiceMode: false,
+            blankProveMode: false,
+            activeStepIdx: -1,
+            result: null,
+
+            // Canvas Camera Pan & Zoom
+            camX: 0,
+            camY: 0,
+            scale: 1,
+            isDragging: false,
+            dragStart: { x: 0, y: 0 },
+            flowNodeRects: [],
+            lastCopyText: ''
+        };
+
+        const THEME = {
+            purple: '#a329ff',
+            purpleGlow: 'rgba(163, 41, 255, 0.5)',
+            cyan: '#5edcff',
+            cyanGlow: 'rgba(94, 220, 255, 0.5)',
+            emerald: '#34d399',
+            amber: '#fbbf24',
+            rose: '#fb7185'
+        };
+
+        function buildCopyableText(res) {
+            if (!res || !res.steps.length) return '';
+            const givenStr = document.getElementById('givenInput').value.trim().replace(/\n+/g, '; ');
+            const proveStr = document.getElementById('proveInput').value.trim() || `${res.goal} (Auto-Discovered)`;
+            const header = `Given: ${givenStr}\nProve: ${proveStr}\n\n`;
+
+            if (state.proofMode === 'paragraph') {
+                return header + buildParagraphText(res.steps);
+            }
+            const lines = res.steps.map((st, idx) => `${idx + 1}. ${st.statement}   —   [${st.reason}]`);
+            return header + `Statement | Reason\n` + lines.join('\n');
+        }
+
+        function buildParagraphText(steps) {
+            if (!steps || steps.length === 0) return '';
+            const sentences = [];
+            const givens = steps.filter(s => s.reason === 'Given').map(s => s.statement);
+            if (givens.length > 0) {
+                sentences.push(`We are given that ${givens.join(' and ')}.`);
+            }
+            const deduced = steps.filter(s => s.reason !== 'Given');
+            deduced.forEach((st, idx) => {
+                const isLast = idx === deduced.length - 1;
+                const lead = isLast ? 'Therefore, by' : (idx === 0 ? 'By' : 'Next, by');
+                sentences.push(`${lead} ${st.reason}, it follows that ${st.statement}.`);
+            });
+            return sentences.join(' ');
+        }
+
+        function renderProofViewer() {
+            const container = document.getElementById('proofOutputContainer');
+            const twoColHeader = document.getElementById('twoColHeader');
+            const titleEl = document.getElementById('proofViewerTitle');
+            const checkBtn = document.getElementById('checkPracticeBtn');
+            const res = state.result;
+
+            container.innerHTML = '';
+            if (!res || !res.steps || res.steps.length === 0) {
+                twoColHeader.classList.add('hidden');
+                return;
+            }
+
+            state.lastCopyText = buildCopyableText(res);
+
+            if (state.proofMode === 'paragraph') {
+                twoColHeader.classList.add('hidden');
+                checkBtn.classList.add('hidden');
+                titleEl.innerHTML = `<i class="fa-solid fa-align-left mr-1"></i> Paragraph Proof`;
+
+                const card = document.createElement('div');
+                card.className = 'bg-white/5 border border-white/10 rounded-2xl p-3.5 text-xs sm:text-[13px] text-slate-100 leading-relaxed font-normal';
+                card.textContent = buildParagraphText(res.steps);
+                container.appendChild(card);
+                return;
+            }
+
+            // Two-Column or Flow-Chart list view
+            twoColHeader.classList.remove('hidden');
+            titleEl.innerHTML = state.proofMode === 'flow_chart'
+                ? `<i class="fa-solid fa-diagram-project mr-1"></i> Flow Proof Steps`
+                : `<i class="fa-solid fa-table-columns mr-1"></i> Two-Column Proof`;
+
+            if (state.practiceMode) checkBtn.classList.remove('hidden');
+            else checkBtn.classList.add('hidden');
+
+            // Distractor reasons for Practice Mode dropdowns
+            const allReasons = Array.from(new Set([
+                'Given',
+                ...res.steps.map(s => s.reason),
+                'Definition of a Right Angle',
+                'Definition of Complementary Angles',
+                'Definition of Supplementary Angles',
+                'Definition of a Linear Pair',
+                'Definition of Vertical Angles',
+                'Angle Addition Postulate',
+                'Segment Addition Postulate',
+                'Definition of Midpoint',
+                'Definition of Angle Bisector',
+                'Substitution Property',
+                'Subtraction Property of Equality',
+                'Addition Property of Equality',
+                'Division Property of Equality',
+                'Reflexive Property',
+                'Transitive Property',
+                'Definition of Congruent Angles',
+                'Definition of Congruent Segments',
+                'SAS (1 congruent angle between 2 congruent sides)',
+                'SSS (3 sides of triangle are congruent)',
+                'ASA (1 congruent side between 2 congruent angles)',
+                'CPCTC (Congruent Parts of Congruent Triangles are Congruent)'
+            ]));
+
+            res.steps.forEach((step, idx) => {
+                const row = document.createElement('div');
+                row.className = `proof-row grid grid-cols-12 gap-2 p-2.5 items-center ${state.activeStepIdx === idx ? 'active-step' : ''}`;
+                row.addEventListener('click', () => {
+                    state.activeStepIdx = idx;
+                    renderProofViewer();
+                    drawCanvas();
+                });
+
+                const stmtCol = document.createElement('div');
+                stmtCol.className = 'col-span-6 font-mono text-[11.5px] font-bold text-white break-words';
+                stmtCol.innerHTML = `<span class="text-cyan-400 mr-1">${idx + 1}.</span>${step.statement}`;
+
+                const reasonCol = document.createElement('div');
+                reasonCol.className = 'col-span-6 text-[11px] font-medium text-purple-200 break-words';
+
+                if (state.practiceMode && step.reason !== 'Given') {
+                    const sel = document.createElement('select');
+                    sel.className = 'reason-select';
+                    sel.setAttribute('data-expected', step.reason);
+                    sel.addEventListener('click', e => e.stopPropagation());
+
+                    const placeholder = document.createElement('option');
+                    placeholder.value = '';
+                    placeholder.textContent = '-- Select Reason --';
+                    sel.appendChild(placeholder);
+
+                    allReasons.forEach(r => {
+                        const opt = document.createElement('option');
+                        opt.value = r;
+                        opt.textContent = r;
+                        sel.appendChild(opt);
+                    });
+                    reasonCol.appendChild(sel);
+                } else {
+                    reasonCol.innerHTML = `<span class="text-slate-400 mr-1">${idx + 1}.</span>${step.reason}`;
+                }
+
+                row.appendChild(stmtCol);
+                row.appendChild(reasonCol);
+                container.appendChild(row);
+            });
+        }
+
+        function runProofSolver() {
+            const givenText = document.getElementById('givenInput').value;
+            const proveText = document.getElementById('proveInput').value;
+            const badge = document.getElementById('proofStatusBadge');
+            const targetEl = document.getElementById('provedTargetText');
+            const subEl = document.getElementById('provedSubText');
+            const countPill = document.getElementById('stepCountPill');
+            const bannerBox = document.getElementById('statusBannerBox');
+            const discWrap = document.getElementById('discoveredWrapper');
+            const discList = document.getElementById('discoveredList');
+            const discCount = document.getElementById('discoveredCountLabel');
+
+            try {
+                const res = solveGeometryProof(givenText, proveText);
+                state.result = res;
+                state.activeStepIdx = res.steps.length - 1;
+
+                if (res.success) {
+                    badge.textContent = res.autoDiscovered ? 'Auto-Discovered ✓' : 'Proof Complete ✓';
+                    badge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-400/40';
+                    targetEl.textContent = res.autoDiscovered ? `Concluded: ${res.goal}` : `Proved: ${res.goal}`;
+                    targetEl.className = 'font-mono text-xs sm:text-sm font-extrabold text-cyan-300 truncate';
+                    subEl.textContent = res.autoDiscovered
+                        ? `Auto-discovered from Given premises in ${res.steps.length} steps`
+                        : `Verified in ${res.steps.length} deductive steps`;
+                    countPill.textContent = `${res.steps.length} Steps`;
+                    countPill.className = 'px-2.5 py-1 rounded-lg text-[10px] font-mono font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-400/30 flex-shrink-0';
+                    bannerBox.className = 'bg-gradient-to-r from-cyan-500/15 to-purple-500/15 border border-cyan-400/30 rounded-xl p-2.5 flex items-center justify-between gap-2';
+                } else {
+                    badge.textContent = 'Partial Deduction';
+                    badge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-amber-500/20 text-amber-300 border border-amber-400/40';
+                    targetEl.textContent = `Target: ${res.goal}`;
+                    targetEl.className = 'font-mono text-xs sm:text-sm font-extrabold text-amber-300 truncate';
+                    subEl.textContent = `Showing ${res.steps.length} deduced steps (click a discovered conclusion below)`;
+                    countPill.textContent = `${res.steps.length} Deduced`;
+                    countPill.className = 'px-2.5 py-1 rounded-lg text-[10px] font-mono font-bold bg-amber-500/15 text-amber-300 border border-amber-400/30 flex-shrink-0';
+                    bannerBox.className = 'bg-amber-500/10 border border-amber-400/30 rounded-xl p-2.5 flex items-center justify-between gap-2';
+                }
+
+                // Populate clickable Auto-Discovered Conclusions pills
+                discList.innerHTML = '';
+                if (res.discoveredConclusions && res.discoveredConclusions.length > 0) {
+                    discWrap.classList.remove('hidden');
+                    discWrap.classList.add('flex');
+                    discCount.textContent = `${res.discoveredConclusions.length} possible`;
+
+                    res.discoveredConclusions.forEach(conc => {
+                        const isSelected = statementsMatch(conc, res.goal);
+                        const chip = document.createElement('button');
+                        chip.type = 'button';
+                        chip.className = isSelected
+                            ? 'px-2 py-0.5 rounded-lg text-[10.5px] font-mono font-bold bg-cyan-500/30 text-white border border-cyan-400 shadow-sm'
+                            : 'px-2 py-0.5 rounded-lg text-[10.5px] font-mono font-semibold bg-white/5 text-cyan-200 border border-white/15 hover:border-cyan-400/50 hover:bg-cyan-500/15 transition-all';
+                        chip.textContent = conc;
+                        chip.title = `Click to set Prove goal to: ${conc}`;
+                        chip.addEventListener('click', () => {
+                            document.getElementById('proveInput').value = conc;
+                            runProofSolver();
+                        });
+                        discList.appendChild(chip);
+                    });
+                } else {
+                    discWrap.classList.add('hidden');
+                    discWrap.classList.remove('flex');
+                }
+
+                renderProofViewer();
+                drawCanvas();
+            } catch (err) {
+                state.result = null;
+                discWrap.classList.add('hidden');
+                badge.textContent = 'Awaiting Input';
+                badge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-rose-500/20 text-rose-300 border border-rose-400/40';
+                targetEl.textContent = err.message;
+                targetEl.className = 'font-mono text-xs font-bold text-rose-300';
+                subEl.textContent = 'Enter Given statements (Prove is optional) or click Random';
+                countPill.textContent = '0 Steps';
+                document.getElementById('proofOutputContainer').innerHTML = '';
+                drawCanvas();
+            }
+        }
+
+        /* ==========================================================================
+           8. INTERACTIVE HTML5 CANVAS RENDERER (GEOMETRIC DIAGRAMS & FLOW CHART)
+           ========================================================================== */
+        const canvas = document.getElementById('proofCanvas');
+        const canvasContainer = document.getElementById('canvasContainer');
+        const ctx = canvas.getContext('2d');
+        const tooltip = document.getElementById('tooltip');
+
+        function resizeCanvas() {
+            const w = canvasContainer.clientWidth;
+            const h = canvasContainer.clientHeight;
+            if (canvas.width !== w || canvas.height !== h) {
+                canvas.width = w;
+                canvas.height = h;
+                drawCanvas();
+            }
+        }
+        new ResizeObserver(() => resizeCanvas()).observe(canvasContainer);
+
+        function drawSubtleBlueprintGrid() {
+            const step = 36 * state.scale;
+            if (step < 10) return;
+            const ox = ((canvas.width / 2 + state.camX) % step + step) % step;
+            const oy = ((canvas.height / 2 + state.camY) % step + step) % step;
+
+            ctx.save();
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.045)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            for (let x = ox; x < canvas.width; x += step) {
+                ctx.moveTo(x, 0);
+                ctx.lineTo(x, canvas.height);
+            }
+            for (let y = oy; y < canvas.height; y += step) {
+                ctx.moveTo(0, y);
+                ctx.lineTo(canvas.width, y);
+            }
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        function drawPointDot(x, y, label, dx = 0, dy = -14, color = '#5edcff') {
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(x, y, 5.5, 0, Math.PI * 2);
+            ctx.fillStyle = '#050816';
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 2.5;
+            ctx.shadowColor = color;
+            ctx.shadowBlur = 10;
+            ctx.fill();
+            ctx.stroke();
+            ctx.shadowBlur = 0;
+
+            if (label) {
+                ctx.font = 'bold 13px "JetBrains Mono", monospace';
+                ctx.fillStyle = '#ffffff';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(label, x + dx, y + dy);
+            }
+            ctx.restore();
+        }
+
+        function drawArrowSegment(x1, y1, x2, y2, color = '#a329ff', arrowEnd = true, arrowStart = false) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 3;
+            ctx.shadowColor = color;
+            ctx.shadowBlur = 12;
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(x2, y2);
+            ctx.stroke();
+            ctx.shadowBlur = 0;
+
+            const drawHead = (fx, fy, tx, ty) => {
+                const ang = Math.atan2(ty - fy, tx - fx);
+                const len = 11;
+                ctx.beginPath();
+                ctx.fillStyle = color;
+                ctx.moveTo(tx, ty);
+                ctx.lineTo(tx - len * Math.cos(ang - 0.35), ty - len * Math.sin(ang - 0.35));
+                ctx.lineTo(tx - len * Math.cos(ang + 0.35), ty - len * Math.sin(ang + 0.35));
+                ctx.closePath();
+                ctx.fill();
+            };
+            if (arrowEnd) drawHead(x1, y1, x2, y2);
+            if (arrowStart) drawHead(x2, y2, x1, y1);
+            ctx.restore();
+        }
+
+        function drawAngleArc(vx, vy, startRad, endRad, radius, label, color = '#5edcff') {
+            ctx.save();
+            ctx.beginPath();
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 2.2;
+            ctx.arc(vx, vy, radius, startRad, endRad, false);
+            ctx.stroke();
+
+            if (label) {
+                const mid = (startRad + endRad) / 2;
+                const lx = vx + Math.cos(mid) * (radius + 20);
+                const ly = vy + Math.sin(mid) * (radius + 20);
+                ctx.font = 'bold 12px "JetBrains Mono", monospace';
+                ctx.fillStyle = color;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(label, lx, ly);
+            }
+            ctx.restore();
+        }
+
+        function drawGeometricDiagram() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            drawSubtleBlueprintGrid();
+
+            const res = state.result;
+            ctx.save();
+            ctx.translate(canvas.width / 2 + state.camX, canvas.height / 2 + state.camY);
+            ctx.scale(state.scale, state.scale);
+
+            if (!res) {
+                ctx.font = '600 14px "Inter", sans-serif';
+                ctx.fillStyle = 'rgba(148, 163, 184, 0.8)';
+                ctx.textAlign = 'center';
+                ctx.fillText('Enter Given & Prove statements or generate a random problem to visualize.', 0, 0);
+                ctx.restore();
+                return;
+            }
+
+            const dtype = res.diagramType;
+            const meta = res.meta;
+
+            if (dtype === 'transitive_segs') {
+                const [s1, s2, s3] = meta.transitiveChain || ['AB', 'DC', 'EF'];
+                const rows = [
+                    { seg: s1, y: -85, color: THEME.purple },
+                    { seg: s2, y: 0, color: THEME.amber },
+                    { seg: s3, y: 85, color: THEME.cyan }
+                ];
+                rows.forEach(({ seg, y, color }) => {
+                    drawArrowSegment(-150, y, 150, y, color, false, false);
+                    // Congruence tick mark
+                    ctx.strokeStyle = THEME.emerald;
+                    ctx.lineWidth = 2.5;
+                    ctx.beginPath();
+                    ctx.moveTo(0, y - 10);
+                    ctx.lineTo(0, y + 10);
+                    ctx.stroke();
+
+                    drawPointDot(-150, y, seg[0] || 'A', 0, -16, color);
+                    drawPointDot(150, y, seg[1] || 'B', 0, -16, color);
+                });
+                ctx.font = 'bold 12px "JetBrains Mono", monospace';
+                ctx.fillStyle = THEME.emerald;
+                ctx.textAlign = 'center';
+                ctx.fillText(`Transitive Chain: ${s1} = ${s2} = ${s3}`, 0, 132);
+            } else if (dtype === 'two_right_angles') {
+                const ang1 = meta.rightAngles[0] || 'MJR';
+                const ang2 = meta.rightAngles[1] || 'TUV';
+                const drawRightCorner = (ox, oy, labels, color) => {
+                    const L = 135;
+                    drawArrowSegment(ox, oy, ox, oy - L, color, true);
+                    drawArrowSegment(ox, oy, ox + L, oy, color, true);
+                    ctx.strokeStyle = THEME.emerald;
+                    ctx.lineWidth = 2;
+                    ctx.strokeRect(ox, oy - 20, 20, 20);
+                    drawPointDot(ox, oy - L * 0.78, labels[0] || 'M', -16, 0, color);
+                    drawPointDot(ox, oy, labels[1] || 'J', -14, 14, THEME.emerald);
+                    drawPointDot(ox + L * 0.78, oy, labels[2] || 'R', 0, 16, color);
+                };
+                drawRightCorner(-205, 65, ang1, THEME.purple);
+                drawRightCorner(55, 65, ang2, THEME.cyan);
+                ctx.font = 'bold 12.5px "JetBrains Mono", monospace';
+                ctx.fillStyle = THEME.emerald;
+                ctx.textAlign = 'center';
+                ctx.fillText(`∠${ang1} ≅ ∠${ang2}  (Both = 90°)`, 0, 118);
+            } else if (dtype === 'complementary_pair') {
+                const pair = meta.compPairs[0] || ['4', '7'];
+                const vx = -105, vy = 95, rayLen = 210;
+                const splitDeg = meta.angles[pair[0]] || 38;
+                const splitRad = -(splitDeg * Math.PI) / 180;
+
+                drawArrowSegment(vx, vy, vx, vy - rayLen, THEME.purple, true);
+                drawArrowSegment(vx, vy, vx + rayLen, vy, THEME.purple, true);
+                drawArrowSegment(vx, vy, vx + Math.cos(splitRad) * rayLen, vy + Math.sin(splitRad) * rayLen, THEME.cyan, true);
+
+                ctx.strokeStyle = THEME.emerald;
+                ctx.lineWidth = 2;
+                ctx.strokeRect(vx, vy - 22, 22, 22);
+
+                drawAngleArc(vx, vy, -Math.PI / 2, splitRad, 52, `∠${pair[0]}`, THEME.purple);
+                drawAngleArc(vx, vy, splitRad, 0, 68, `∠${pair[1]}`, THEME.cyan);
+                drawPointDot(vx, vy, '', 0, 0, THEME.emerald);
+
+                ctx.font = 'bold 12px "JetBrains Mono", monospace';
+                ctx.fillStyle = THEME.emerald;
+                ctx.textAlign = 'center';
+                ctx.fillText(`m∠${pair[0]} + m∠${pair[1]} = 90°`, 10, 132);
+            } else if (dtype === 'right_angle') {
+                const angName = meta.rightAngles[0] || 'ABC';
+                const p1 = angName[0] || 'A', v = angName[1] || 'B', p2 = angName[2] || 'C';
+                const vx = -110, vy = 100;
+                const rayLen = 220;
+                const hasSplit = Boolean(meta.angles['1'] || meta.angles['2']) || res.steps.some(st => /∠[12]\b/.test(st.statement));
+
+                // Vertical & Horizontal rays
+                drawArrowSegment(vx, vy, vx, vy - rayLen, THEME.purple, true);
+                drawArrowSegment(vx, vy, vx + rayLen, vy, THEME.purple, true);
+
+                // Right-angle square marker
+                ctx.strokeStyle = THEME.emerald;
+                ctx.lineWidth = 2;
+                ctx.strokeRect(vx, vy - 22, 22, 22);
+
+                if (hasSplit) {
+                    const splitDeg = meta.angles['1'] || 36;
+                    const splitRad = -(splitDeg * Math.PI) / 180;
+                    drawArrowSegment(vx, vy, vx + Math.cos(splitRad) * rayLen, vy + Math.sin(splitRad) * rayLen, THEME.cyan, true);
+                    drawAngleArc(vx, vy, -Math.PI / 2, splitRad, 48, meta.angles['1'] ? `∠1 (${meta.angles['1']}°)` : '∠1', THEME.purple);
+                    drawAngleArc(vx, vy, splitRad, 0, 62, meta.angles['2'] ? `∠2 (${meta.angles['2']}°)` : '∠2', THEME.cyan);
+                } else {
+                    ctx.font = 'bold 12.5px "JetBrains Mono", monospace';
+                    ctx.fillStyle = THEME.emerald;
+                    ctx.textAlign = 'left';
+                    ctx.fillText(`m∠${angName} = 90°`, vx + 34, vy - 34);
+                }
+
+                drawPointDot(vx, vy, v, -16, 14, THEME.cyan);
+                drawPointDot(vx, vy - rayLen * 0.78, p1, -18, 0, THEME.purple);
+                drawPointDot(vx + rayLen * 0.78, vy, p2, 0, 18, THEME.purple);
+            } else if (dtype === 'linear_pair') {
+                const angName = meta.straightAngles[0] || 'ABC';
+                const p1 = angName[0] || 'A', v = angName[1] || 'B', p2 = angName[2] || 'C';
+                const vx = 0, vy = 55;
+                const a1 = meta.angles['1'] || 125;
+                const rayRad = -((180 - a1) * Math.PI) / 180;
+
+                drawArrowSegment(vx - 210, vy, vx + 210, vy, THEME.purple, true, true);
+                drawArrowSegment(vx, vy, vx + Math.cos(rayRad) * 185, vy + Math.sin(rayRad) * 185, THEME.cyan, true);
+
+                drawAngleArc(vx, vy, -Math.PI, rayRad, 48, meta.angles['1'] ? `∠1 (${meta.angles['1']}°)` : '∠1', THEME.purple);
+                drawAngleArc(vx, vy, rayRad, 0, 58, meta.angles['2'] ? `∠2 (${meta.angles['2']}°)` : '∠2', THEME.cyan);
+
+                drawPointDot(vx - 155, vy, p1, 0, 18, THEME.purple);
+                drawPointDot(vx, vy, v, 0, 18, THEME.cyan);
+                drawPointDot(vx + 155, vy, p2, 0, 18, THEME.purple);
+            } else if (dtype === 'vertical') {
+                const pair = meta.verticalPairs[0] || ['1', '3'];
+                const ang = 0.62;
+                const L = 195;
+                drawArrowSegment(-Math.cos(ang) * L, -Math.sin(ang) * L, Math.cos(ang) * L, Math.sin(ang) * L, THEME.purple, true, true);
+                drawArrowSegment(-Math.cos(ang) * L, Math.sin(ang) * L, Math.cos(ang) * L, -Math.sin(ang) * L, THEME.cyan, true, true);
+
+                drawAngleArc(0, 0, Math.PI - ang, Math.PI + ang, 46, `∠${pair[0]}`, THEME.cyan);
+                drawAngleArc(0, 0, -ang, ang, 46, `∠${pair[1]}`, THEME.cyan);
+                drawPointDot(0, 0, '', 0, 0, '#ffffff');
+            } else if (dtype === 'parallel') {
+                const l1 = meta.parallelLines[0] || 'l';
+                const l2 = meta.parallelLines[1] || 'm';
+                drawArrowSegment(-220, -65, 220, -65, THEME.purple, true, true);
+                drawArrowSegment(-220, 65, 220, 65, THEME.purple, true, true);
+                // Transversal
+                drawArrowSegment(-110, 155, 110, -155, THEME.cyan, true, true);
+
+                // Parallel tick chevrons
+                ctx.strokeStyle = THEME.emerald;
+                ctx.lineWidth = 2.5;
+                [-65, 65].forEach(yy => {
+                    ctx.beginPath();
+                    ctx.moveTo(120, yy - 7);
+                    ctx.lineTo(132, yy);
+                    ctx.lineTo(120, yy + 7);
+                    ctx.stroke();
+                });
+
+                ctx.font = 'bold 13px "JetBrains Mono", monospace';
+                ctx.fillStyle = THEME.purple;
+                ctx.fillText(`Line ${l1}`, -195, -84);
+                ctx.fillText(`Line ${l2}`, -195, 46);
+
+                if (meta.transversalRel) {
+                    const { a1, a2, rel } = meta.transversalRel;
+                    ctx.fillStyle = THEME.cyan;
+                    ctx.fillText(`∠${a1} & ∠${a2} (${rel})`, 0, -135);
+                    drawPointDot(46, -65, `∠${a1}`, 24, -14, THEME.cyan);
+                    drawPointDot(-46, 65, `∠${a2}`, -24, 16, THEME.emerald);
+                }
+            } else if (dtype === 'segment' || dtype === 'perp_bisector') {
+                const info = meta.midpoint || meta.between || meta.perpBisector || { p1: 'A', mid: 'M', p2: 'B' };
+                const a = info.p1 || info.a || 'A';
+                const m = info.mid || info.w || 'M';
+                const b = info.p2 || info.b || 'B';
+
+                drawArrowSegment(-190, 0, 190, 0, THEME.purple, false, false);
+                if (dtype === 'perp_bisector') {
+                    drawArrowSegment(0, -135, 0, 135, THEME.cyan, true, true);
+                    ctx.strokeStyle = THEME.emerald;
+                    ctx.lineWidth = 2;
+                    ctx.strokeRect(0, -20, 20, 20);
+                }
+
+                // Congruence tick marks on AM and MB
+                ctx.strokeStyle = THEME.cyan;
+                ctx.lineWidth = 2.5;
+                [-95, 95].forEach(tx => {
+                    ctx.beginPath();
+                    ctx.moveTo(tx, -10);
+                    ctx.lineTo(tx, 10);
+                    ctx.stroke();
+                });
+
+                drawPointDot(-190, 0, a, 0, -18, THEME.purple);
+                drawPointDot(0, 0, m, 14, -16, THEME.cyan);
+                drawPointDot(190, 0, b, 0, -18, THEME.purple);
+            } else if (dtype === 'angle_bisector') {
+                const info = meta.angleBisector || { a: 'A', b: 'B', c: 'C', d: 'D' };
+                const vx = -130, vy = 85;
+                const rTop = -1.05, rBot = 0.0, rMid = (rTop + rBot) / 2;
+                const L = 235;
+
+                drawArrowSegment(vx, vy, vx + Math.cos(rTop) * L, vy + Math.sin(rTop) * L, THEME.purple, true);
+                drawArrowSegment(vx, vy, vx + Math.cos(rBot) * L, vy + Math.sin(rBot) * L, THEME.purple, true);
+                drawArrowSegment(vx, vy, vx + Math.cos(rMid) * L, vy + Math.sin(rMid) * L, THEME.cyan, true);
+
+                drawAngleArc(vx, vy, rTop, rMid, 52, '', THEME.cyan);
+                drawAngleArc(vx, vy, rMid, rBot, 62, '', THEME.emerald);
+
+                drawPointDot(vx, vy, info.b, -16, 14, THEME.cyan);
+                drawPointDot(vx + Math.cos(rTop) * 180, vy + Math.sin(rTop) * 180, info.a, -18, -6, THEME.purple);
+                drawPointDot(vx + Math.cos(rMid) * 185, vy + Math.sin(rMid) * 185, info.d, 16, -8, THEME.cyan);
+                drawPointDot(vx + Math.cos(rBot) * 180, vy + Math.sin(rBot) * 180, info.c, 0, 18, THEME.purple);
+            } else if (dtype === 'triangles') {
+                const t1 = meta.congruentTriangles?.t1 || 'ABC';
+                const t2 = meta.congruentTriangles?.t2 || 'DEF';
+
+                const drawTri = (pts, labels, color) => {
+                    ctx.beginPath();
+                    ctx.strokeStyle = color;
+                    ctx.lineWidth = 3;
+                    ctx.shadowColor = color;
+                    ctx.shadowBlur = 10;
+                    ctx.moveTo(pts[0].x, pts[0].y);
+                    ctx.lineTo(pts[1].x, pts[1].y);
+                    ctx.lineTo(pts[2].x, pts[2].y);
+                    ctx.closePath();
+                    ctx.stroke();
+                    ctx.shadowBlur = 0;
+
+                    drawPointDot(pts[0].x, pts[0].y, labels[0], 0, -16, color);
+                    drawPointDot(pts[1].x, pts[1].y, labels[1], -16, 14, color);
+                    drawPointDot(pts[2].x, pts[2].y, labels[2], 16, 14, color);
+                };
+
+                drawTri([{ x: -155, y: -85 }, { x: -235, y: 85 }, { x: -65, y: 85 }], t1, THEME.purple);
+                drawTri([{ x: 145, y: -85 }, { x: 65, y: 85 }, { x: 235, y: 85 }], t2, THEME.cyan);
+
+                ctx.font = 'bold 13px "JetBrains Mono", monospace';
+                ctx.fillStyle = THEME.emerald;
+                ctx.textAlign = 'center';
+                ctx.fillText(`△${t1}  ≅  △${t2}`, 0, 130);
+            } else {
+                // Algebraic / Generic Deductive Showcase Card on Canvas
+                const active = res.steps[Math.max(0, state.activeStepIdx)] || res.steps[res.steps.length - 1];
+                ctx.fillStyle = 'rgba(5, 8, 22, 0.85)';
+                ctx.strokeStyle = THEME.cyan;
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.roundRect(-210, -70, 420, 140, 18);
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.font = 'bold 11px "JetBrains Mono", monospace';
+                ctx.fillStyle = THEME.purple;
+                ctx.textAlign = 'center';
+                ctx.fillText('ACTIVE DEDUCTIVE STEP', 0, -38);
+
+                ctx.font = 'extrabold 16px "JetBrains Mono", monospace';
+                ctx.fillStyle = '#ffffff';
+                ctx.fillText(active.statement, 0, -2);
+
+                ctx.font = '600 12px "Inter", sans-serif';
+                ctx.fillStyle = THEME.cyan;
+                ctx.fillText(`Reason: ${active.reason}`, 0, 36);
+            }
+
+            ctx.restore();
+        }
+
+        function drawFlowChartCanvas() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            drawSubtleBlueprintGrid();
+
+            const res = state.result;
+            state.flowNodeRects = [];
+            if (!res || !res.steps || res.steps.length === 0) return;
+
+            ctx.save();
+            ctx.translate(canvas.width / 2 + state.camX, canvas.height / 2 + state.camY);
+            ctx.scale(state.scale, state.scale);
+
+            const steps = res.steps;
+            const boxW = 245;
+            const boxH = 74;
+            const gapY = 44;
+            const totalH = steps.length * boxH + (steps.length - 1) * gapY;
+            const startY = -totalH / 2;
+
+            // Compute positions (Given nodes arranged side-by-side at top if multiple, deduced below)
+            const givenIndices = [];
+            const otherIndices = [];
+            steps.forEach((st, idx) => {
+                if (st.reason === 'Given') givenIndices.push(idx);
+                else otherIndices.push(idx);
+            });
+
+            const coords = new Array(steps.length);
+            const gCount = givenIndices.length;
+            const gSpan = gCount * boxW + (gCount - 1) * 26;
+            givenIndices.forEach((stepIdx, i) => {
+                const x = -gSpan / 2 + i * (boxW + 26);
+                coords[stepIdx] = { x, y: startY };
+            });
+
+            otherIndices.forEach((stepIdx, i) => {
+                const x = -boxW / 2;
+                const y = startY + (gCount > 0 ? 1 : 0) * (boxH + gapY) + i * (boxH + gapY);
+                coords[stepIdx] = { x, y };
+            });
+
+            // Draw connecting arrows
+            steps.forEach((st, idx) => {
+                const child = coords[idx];
+                if (!child) return;
+                const parents = st.parents && st.parents.length > 0
+                    ? st.parents
+                    : (idx > 0 && st.reason !== 'Given' ? [idx - 1] : []);
+
+                parents.forEach(pIdx => {
+                    const par = coords[pIdx];
+                    if (!par) return;
+                    const x1 = par.x + boxW / 2;
+                    const y1 = par.y + boxH;
+                    const x2 = child.x + boxW / 2;
+                    const y2 = child.y;
+
+                    ctx.beginPath();
+                    ctx.strokeStyle = 'rgba(94, 220, 255, 0.55)';
+                    ctx.lineWidth = 2.2;
+                    ctx.moveTo(x1, y1);
+                    ctx.bezierCurveTo(x1, y1 + 22, x2, y2 - 22, x2, y2);
+                    ctx.stroke();
+
+                    // Arrowhead
+                    ctx.beginPath();
+                    ctx.fillStyle = THEME.cyan;
+                    ctx.moveTo(x2, y2);
+                    ctx.lineTo(x2 - 5, y2 - 9);
+                    ctx.lineTo(x2 + 5, y2 - 9);
+                    ctx.closePath();
+                    ctx.fill();
+                });
+            });
+
+            // Draw Flow Proof Boxes (Statement over line, Reason underneath)
+            steps.forEach((st, idx) => {
+                const pos = coords[idx];
+                const isActive = state.activeStepIdx === idx;
+                const isGoal = idx === steps.length - 1 && res.success;
+
+                ctx.fillStyle = isActive ? 'rgba(94, 220, 255, 0.16)' : 'rgba(5, 8, 22, 0.9)';
+                ctx.strokeStyle = isGoal ? THEME.emerald : (isActive ? THEME.cyan : 'rgba(163, 41, 255, 0.55)');
+                ctx.lineWidth = isActive || isGoal ? 2.4 : 1.5;
+                ctx.shadowColor = isGoal ? 'rgba(52, 211, 153, 0.35)' : 'rgba(0, 0, 0, 0.5)';
+                ctx.shadowBlur = 12;
+
+                ctx.beginPath();
+                ctx.roundRect(pos.x, pos.y, boxW, boxH, 12);
+                ctx.fill();
+                ctx.stroke();
+                ctx.shadowBlur = 0;
+
+                // Divider line between Statement and Reason
+                ctx.beginPath();
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+                ctx.lineWidth = 1;
+                ctx.moveTo(pos.x + 12, pos.y + 38);
+                ctx.lineTo(pos.x + boxW - 12, pos.y + 38);
+                ctx.stroke();
+
+                // Statement text
+                ctx.font = 'bold 12px "JetBrains Mono", monospace';
+                ctx.fillStyle = '#ffffff';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                const stmtLabel = st.statement.length > 30 ? st.statement.slice(0, 28) + '…' : st.statement;
+                ctx.fillText(`${idx + 1}. ${stmtLabel}`, pos.x + boxW / 2, pos.y + 20);
+
+                // Reason text
+                ctx.font = '600 10.5px "Inter", sans-serif';
+                ctx.fillStyle = isGoal ? THEME.emerald : THEME.cyan;
+                const rsnLabel = st.reason.length > 34 ? st.reason.slice(0, 32) + '…' : st.reason;
+                ctx.fillText(rsnLabel, pos.x + boxW / 2, pos.y + 56);
+
+                state.flowNodeRects.push({
+                    idx,
+                    step: st,
+                    sx: canvas.width / 2 + state.camX + pos.x * state.scale,
+                    sy: canvas.height / 2 + state.camY + pos.y * state.scale,
+                    sw: boxW * state.scale,
+                    sh: boxH * state.scale
+                });
+            });
+
+            ctx.restore();
+        }
+
+        function drawCanvas() {
+            if (state.canvasView === 'flow') drawFlowChartCanvas();
+            else drawGeometricDiagram();
+        }
+
+        /* ==========================================================================
+           9. CANVAS PAN, ZOOM & CLICK/HOVER INTERACTIONS
+           ========================================================================== */
+        canvas.addEventListener('mousedown', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const mx = e.clientX - rect.left;
+            const my = e.clientY - rect.top;
+
+            // Check if clicking a Flow Chart node box
+            if (state.canvasView === 'flow') {
+                const hit = state.flowNodeRects.find(r => mx >= r.sx && mx <= r.sx + r.sw && my >= r.sy && my <= r.sy + r.sh);
+                if (hit) {
+                    state.activeStepIdx = hit.idx;
+                    renderProofViewer();
+                    drawCanvas();
+                    return;
+                }
+            }
+
+            state.isDragging = true;
+            state.dragStart = { x: e.clientX - state.camX, y: e.clientY - state.camY };
+            canvas.style.cursor = 'grabbing';
+        });
+
+        canvas.addEventListener('mousemove', (e) => {
+            if (state.isDragging) {
+                state.camX = e.clientX - state.dragStart.x;
+                state.camY = e.clientY - state.dragStart.y;
+                tooltip.style.opacity = 0;
+                drawCanvas();
+                return;
+            }
+
+            if (state.canvasView === 'flow') {
+                const rect = canvas.getBoundingClientRect();
+                const mx = e.clientX - rect.left;
+                const my = e.clientY - rect.top;
+                const hit = state.flowNodeRects.find(r => mx >= r.sx && mx <= r.sx + r.sw && my >= r.sy && my <= r.sy + r.sh);
+                if (hit) {
+                    tooltip.style.left = (e.clientX + 14) + 'px';
+                    tooltip.style.top = (e.clientY + 14) + 'px';
+                    tooltip.textContent = `${hit.step.statement} — [${hit.step.reason}]`;
+                    tooltip.style.opacity = 1;
+                    canvas.style.cursor = 'pointer';
+                    return;
+                }
+            }
+
+            tooltip.style.opacity = 0;
+            canvas.style.cursor = 'grab';
+        });
+
+        canvas.addEventListener('mouseup', () => {
+            state.isDragging = false;
+            canvas.style.cursor = 'grab';
+        });
+
+        canvas.addEventListener('mouseleave', () => {
+            state.isDragging = false;
+            tooltip.style.opacity = 0;
+        });
+
+        canvas.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            const factor = e.deltaY > 0 ? 0.9 : 1.12;
+            state.scale = Math.max(0.45, Math.min(2.4, state.scale * factor));
+            drawCanvas();
+        }, { passive: false });
+
+        /* ==========================================================================
+           10. THEOREM BANK MODAL & UI EVENT LISTENERS
+           ========================================================================== */
+        function renderTheoremBank() {
+            const listEl = document.getElementById('theoremBankList');
+            const query = document.getElementById('theoremSearchInput').value.toLowerCase().trim();
+            const cat = document.getElementById('theoremCatFilter').value;
+
+            listEl.innerHTML = '';
+            const filtered = THEOREM_BANK.filter(item => {
+                const matchCat = cat === 'all' || item.category === cat;
+                const matchText = !query ||
+                    item.reason.toLowerCase().includes(query) ||
+                    item.pattern.toLowerCase().includes(query) ||
+                    item.category.toLowerCase().includes(query);
+                return matchCat && matchText;
+            });
+
+            filtered.forEach(item => {
+                const card = document.createElement('div');
+                card.className = 'glass-inner rounded-2xl p-3.5 border border-white/10 hover:border-cyan-400/40 transition-all flex flex-col justify-between gap-2.5';
+                card.innerHTML = `
+                    <div>
+                        <div class="flex items-center justify-between gap-2 mb-1">
+                            <span class="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-400/30">${item.category}</span>
+                        </div>
+                        <div class="font-bold text-xs sm:text-sm text-cyan-300 mb-1">${item.reason}</div>
+                        <div class="text-[11px] text-slate-300 leading-snug">${item.pattern}</div>
+                    </div>
+                    <div class="flex items-center gap-2 pt-1 border-t border-white/10">
+                        <button type="button" class="load-tpl-btn ui-btn ui-btn-primary px-2.5 py-1 rounded-lg text-[10px] flex-1">
+                            <i class="fa-solid fa-wand-magic-sparkles mr-1"></i> Generate & Load Example
+                        </button>
+                    </div>
+                `;
+                card.querySelector('.load-tpl-btn').addEventListener('click', () => {
+                    const generated = item.sampleTemplate();
+                    document.getElementById('givenInput').value = generated.given;
+                    document.getElementById('proveInput').value = generated.prove;
+                    document.getElementById('theoremModal').classList.add('hidden');
+                    runProofSolver();
+                    showToast(`Generated fresh example for "${item.reason}"`);
+                });
+                listEl.appendChild(card);
+            });
+        }
+
+        function setProofMode(mode) {
+            state.proofMode = mode;
+            const ids = {
+                two_column: 'modeTwoColBtn',
+                flow_chart: 'modeFlowBtn',
+                paragraph: 'modeParaBtn'
+            };
+            Object.entries(ids).forEach(([key, btnId]) => {
+                const btn = document.getElementById(btnId);
+                if (key === mode) {
+                    btn.className = 'mode-pill px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all bg-cyan-500/30 border border-cyan-400 text-white';
+                } else {
+                    btn.className = 'mode-pill px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all text-slate-300 hover:text-white border border-transparent';
+                }
+            });
+
+            if (mode === 'flow_chart') {
+                setCanvasView('flow');
+            }
+            renderProofViewer();
+        }
+
+        function setCanvasView(view) {
+            state.canvasView = view;
+            const dBtn = document.getElementById('viewDiagramBtn');
+            const fBtn = document.getElementById('viewFlowBtn');
+            const badge = document.getElementById('canvasModeBadge');
+            const leg1 = document.getElementById('legendItem1');
+            const leg2 = document.getElementById('legendItem2');
+
+            if (view === 'flow') {
+                fBtn.className = 'px-2.5 py-1 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all bg-purple-500/30 border border-purple-400 text-purple-100';
+                dBtn.className = 'px-2.5 py-1 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all text-slate-300 hover:text-white border border-transparent';
+                badge.innerHTML = '<i class="fa-solid fa-sitemap"></i> Flow Chart Proof View';
+                leg1.textContent = 'Statement (Top) / Reason (Bottom)';
+                leg2.textContent = 'Directional Logical Flow';
+            } else {
+                dBtn.className = 'px-2.5 py-1 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all bg-purple-500/30 border border-purple-400 text-purple-100';
+                fBtn.className = 'px-2.5 py-1 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all text-slate-300 hover:text-white border border-transparent';
+                badge.innerHTML = '<i class="fa-solid fa-compass-drafting"></i> Geometric Diagram View';
+                leg1.textContent = 'Given Premises & Rays';
+                leg2.textContent = 'Active Step & Proved Target';
+            }
+            state.camX = 0;
+            state.camY = 0;
+            state.scale = 1;
+            drawCanvas();
+        }
+
+        // Symbol quick-insert buttons
+        let lastFocusedInput = document.getElementById('givenInput');
+        document.getElementById('givenInput').addEventListener('focus', (e) => lastFocusedInput = e.target);
+        document.getElementById('proveInput').addEventListener('focus', (e) => lastFocusedInput = e.target);
+
+        document.querySelectorAll('.sym-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const sym = btn.getAttribute('data-sym');
+                const el = lastFocusedInput || document.getElementById('givenInput');
+                const start = el.selectionStart || el.value.length;
+                const end = el.selectionEnd || el.value.length;
+                el.value = el.value.slice(0, start) + sym + el.value.slice(end);
+                el.focus();
+                el.selectionStart = el.selectionEnd = start + sym.length;
+                runProofSolver();
+            });
+        });
+
+        // Random Problem Generator Chips
+        document.querySelectorAll('.gen-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const kind = btn.getAttribute('data-gen');
+                const prob = generateRandomProblem(kind);
+                document.getElementById('givenInput').value = prob.given;
+                document.getElementById('proveInput').value = prob.prove;
+                state.camX = 0;
+                state.camY = 0;
+                state.scale = 1;
+                runProofSolver();
+            });
+        });
+
+        document.getElementById('randomAnyBtn').addEventListener('click', () => {
+            const prob = generateRandomProblem('random');
+            document.getElementById('givenInput').value = prob.given;
+            document.getElementById('proveInput').value = prob.prove;
+            state.camX = 0;
+            state.camY = 0;
+            state.scale = 1;
+            runProofSolver();
+        });
+
+        document.getElementById('blankProveToggleBtn').addEventListener('click', () => {
+            state.blankProveMode = !state.blankProveMode;
+            const btn = document.getElementById('blankProveToggleBtn');
+            if (state.blankProveMode) {
+                btn.innerHTML = '<i class="fa-solid fa-wand-magic-sparkles mr-1"></i> Auto-Discover Mode: ON';
+                btn.className = 'text-[10px] font-mono font-bold px-2 py-0.5 rounded-md bg-cyan-500/30 text-cyan-200 border border-cyan-400 transition-colors';
+                document.getElementById('proveInput').value = '';
+                runProofSolver();
+                showToast('Auto-Discover Mode ON — Prove goal left blank so engine finds all conclusions!');
+            } else {
+                btn.innerHTML = '<i class="fa-solid fa-wand-magic-sparkles mr-1"></i> Auto-Discover Mode: OFF';
+                btn.className = 'text-[10px] font-mono font-bold px-2 py-0.5 rounded-md bg-purple-500/20 text-purple-200 border border-purple-400/30 hover:bg-purple-500/35 transition-colors';
+                showToast('Auto-Discover Mode OFF — generators will include a target Prove statement.');
+            }
+        });
+
+        // Header Mode & View Controls
+        document.getElementById('modeTwoColBtn').addEventListener('click', () => setProofMode('two_column'));
+        document.getElementById('modeFlowBtn').addEventListener('click', () => setProofMode('flow_chart'));
+        document.getElementById('modeParaBtn').addEventListener('click', () => setProofMode('paragraph'));
+        document.getElementById('viewDiagramBtn').addEventListener('click', () => setCanvasView('diagram'));
+        document.getElementById('viewFlowBtn').addEventListener('click', () => setCanvasView('flow'));
+
+        // Theorem Bank Modal Controls
+        document.getElementById('modeBankBtn').addEventListener('click', () => {
+            renderTheoremBank();
+            document.getElementById('theoremModal').classList.remove('hidden');
+        });
+        document.getElementById('closeTheoremModalBtn').addEventListener('click', () => {
+            document.getElementById('theoremModal').classList.add('hidden');
+        });
+        document.getElementById('theoremSearchInput').addEventListener('input', renderTheoremBank);
+        document.getElementById('theoremCatFilter').addEventListener('change', renderTheoremBank);
+
+        // Practice Mode Toggle & Grading
+        document.getElementById('practiceToggleBtn').addEventListener('click', () => {
+            state.practiceMode = !state.practiceMode;
+            const btn = document.getElementById('practiceToggleBtn');
+            if (state.practiceMode) {
+                if (state.proofMode === 'paragraph') setProofMode('two_column');
+                btn.classList.add('bg-amber-500/30', 'border-amber-400', 'text-amber-100');
+                showToast("Practice Mode ON — fill in each missing Reason!");
+            } else {
+                btn.classList.remove('bg-amber-500/30', 'border-amber-400', 'text-amber-100');
+                showToast("Practice Mode OFF — full reasons restored.");
+            }
+            renderProofViewer();
+        });
+
+        document.getElementById('checkPracticeBtn').addEventListener('click', () => {
+            const selects = document.querySelectorAll('select.reason-select');
+            if (selects.length === 0) return;
+            let correct = 0;
+            selects.forEach(sel => {
+                const expected = sel.getAttribute('data-expected');
+                if (sel.value === expected) {
+                    correct++;
+                    sel.style.borderColor = THEME.emerald;
+                } else {
+                    sel.style.borderColor = THEME.rose;
+                }
+            });
+            showToast(`Practice Score: ${correct} / ${selects.length} reasons correct!`);
+        });
+
+        // Solve, Clear, Recenter, Copy
+        document.getElementById('solveProofBtn').addEventListener('click', runProofSolver);
+        document.getElementById('givenInput').addEventListener('input', runProofSolver);
+        document.getElementById('proveInput').addEventListener('input', runProofSolver);
+
+        document.getElementById('clearProofBtn').addEventListener('click', () => {
+            document.getElementById('givenInput').value = '';
+            document.getElementById('proveInput').value = '';
+            document.getElementById('givenInput').focus();
+            runProofSolver();
+        });
+
+        document.getElementById('recenterBtn').addEventListener('click', () => {
+            state.camX = 0;
+            state.camY = 0;
+            state.scale = 1;
+            drawCanvas();
+            showToast("Canvas viewport recentered.");
+        });
+
+        function copyProofToClipboard() {
+            if (!state.lastCopyText) {
+                showToast("Nothing to copy yet.");
+                return;
+            }
+            try {
+                const ta = document.createElement('textarea');
+                ta.value = state.lastCopyText;
+                ta.style.position = 'fixed';
+                ta.style.opacity = '0';
+                document.body.appendChild(ta);
+                ta.focus();
+                ta.select();
+                document.execCommand('copy');
+                document.body.removeChild(ta);
+                showToast("Proof copied to clipboard!");
+            } catch {
+                showToast("Copy failed.");
+            }
+        }
+
+        document.getElementById('headerCopyBtn').addEventListener('click', copyProofToClipboard);
+        document.getElementById('sidebarCopyBtn').addEventListener('click', copyProofToClipboard);
+
+        /* ==========================================================================
+           11. INITIALIZATION (SEEDS A PROCEDURALLY GENERATED RANDOM PROOF)
+           ========================================================================== */
+        window.onload = function () {
+            resizeCanvas();
+            const initialProblem = generateRandomProblem('transitive');
+            document.getElementById('givenInput').value = initialProblem.given;
+            document.getElementById('proveInput').value = '';
+            runProofSolver();
+            setTimeout(() => {
+                showToast("Geometry.Solver — Auto-Discovery & Universal Proof Engine ready.");
+            }, 350);
+        };
+    </script>
+</body>
+</html>

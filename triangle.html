@@ -1,0 +1,2438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Geometry.Solver — Triangle Angle Sum & Classification Engine</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome 6.4.0 Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html, body {
+            min-height: 100vh;
+            width: 100vw;
+        }
+
+        @media (min-width: 1024px) {
+            html, body {
+                height: 100vh;
+                overflow: hidden;
+            }
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            color: #ffffff;
+            background: #050816;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .font-mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* Custom Scrollbar matching cosmic glass theme */
+        ::-webkit-scrollbar { width: 7px; height: 7px; }
+        ::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.03); border-radius: 8px; }
+        ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.2); border-radius: 8px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.4); }
+
+        /* Deep Space Animated Background & Floating Orbs */
+        .background {
+            position: fixed;
+            inset: 0;
+            z-index: -5;
+            overflow: hidden;
+            background:
+                radial-gradient(circle at 50% 20%, #15295f 0%, transparent 35%),
+                linear-gradient(135deg, #050816, #0b1028 50%, #080515);
+        }
+
+        .orb {
+            position: absolute;
+            border-radius: 50%;
+            filter: blur(80px);
+            opacity: 0.55;
+            animation: float 14s ease-in-out infinite alternate;
+        }
+
+        .orb.one { width: 450px; height: 450px; background: #2878ff; top: 5%; left: -10%; }
+        .orb.two { width: 380px; height: 380px; background: #a329ff; top: 35%; right: -8%; animation-delay: -4s; }
+        .orb.three { width: 320px; height: 320px; background: #00d9ff; bottom: -5%; left: 35%; animation-delay: -7s; }
+
+        @keyframes float {
+            0% { transform: translate(0, 0) scale(1); }
+            100% { transform: translate(80px, -60px) scale(1.15); }
+        }
+
+        /* Interactive Pointer Glow */
+        .mouse-glow {
+            position: fixed;
+            width: 450px;
+            height: 450px;
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: -1;
+            background: radial-gradient(circle, rgba(94, 220, 255, 0.12), transparent 65%);
+            transform: translate(-50%, -50%);
+            transition: opacity 0.2s;
+        }
+
+        /* Glassmorphic Surfaces */
+        .glass {
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.03));
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            box-shadow:
+                inset 0 1px 0 rgba(255, 255, 255, 0.22),
+                inset 0 -1px rgba(255, 255, 255, 0.04),
+                0 30px 80px rgba(0, 0, 0, 0.35);
+            backdrop-filter: blur(28px) saturate(140%);
+            -webkit-backdrop-filter: blur(28px) saturate(140%);
+        }
+
+        .glass-inner {
+            background: rgba(5, 8, 22, 0.65);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.4);
+        }
+
+        /* Interactive Buttons & Inputs */
+        .ui-btn {
+            position: relative;
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            color: #ffffff;
+            font-weight: 600;
+            box-shadow: inset 0 1px rgba(255, 255, 255, 0.2), 0 10px 25px rgba(0, 0, 0, 0.25);
+            transition: all 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .ui-btn:hover:not(:disabled) {
+            transform: translateY(-1px);
+            background: rgba(255, 255, 255, 0.16);
+            border-color: rgba(255, 255, 255, 0.35);
+            box-shadow: 0 12px 28px rgba(94, 220, 255, 0.22);
+        }
+
+        .ui-btn:active:not(:disabled) {
+            transform: translateY(1px);
+        }
+
+        .ui-btn-primary {
+            background: linear-gradient(135deg, #5edcff, #5d75ff);
+            color: #050816;
+            border: none;
+            font-weight: 700;
+            box-shadow: inset 0 1px rgba(255, 255, 255, 0.4), 0 12px 30px rgba(94, 220, 255, 0.35);
+        }
+
+        .ui-btn-primary:hover:not(:disabled) {
+            box-shadow: 0 18px 40px rgba(94, 220, 255, 0.5);
+            filter: brightness(1.08);
+        }
+
+        .ui-input {
+            background: rgba(5, 8, 22, 0.65);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            color: #e2e8f0;
+            backdrop-filter: blur(12px);
+            transition: all 0.25s ease;
+            outline: none;
+        }
+
+        .ui-input:focus {
+            border-color: #5edcff;
+            box-shadow: 0 0 15px rgba(94, 220, 255, 0.3);
+            background: rgba(5, 8, 22, 0.85);
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            border-radius: inherit;
+        }
+
+        /* Hover Tooltip & Toast Notifications */
+        #tooltip {
+            position: fixed;
+            background: rgba(5, 8, 22, 0.94);
+            color: #5edcff;
+            padding: 6px 12px;
+            border-radius: 10px;
+            font-size: 11.5px;
+            font-weight: 600;
+            font-family: 'JetBrains Mono', monospace;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.15s;
+            z-index: 120;
+            border: 1px solid rgba(94, 220, 255, 0.35);
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.6), 0 0 15px rgba(94, 220, 255, 0.2);
+            backdrop-filter: blur(8px);
+            max-width: 300px;
+        }
+
+        .toast-container {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            z-index: 1000;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .toast {
+            background: rgba(5, 8, 22, 0.9);
+            color: white;
+            padding: 12px 20px;
+            border-radius: 12px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(94, 220, 255, 0.3);
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.4), 0 0 15px rgba(94, 220, 255, 0.15);
+            transform: translateX(120%);
+            transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+            font-size: 0.85rem;
+            font-weight: 600;
+        }
+
+        .toast.show {
+            transform: translateX(0);
+        }
+
+        .step-card {
+            background: rgba(255, 255, 255, 0.035);
+            border: 1px solid rgba(255, 255, 255, 0.09);
+            border-radius: 0.85rem;
+            transition: all 0.2s ease;
+        }
+
+        .step-card:hover {
+            border-color: rgba(94, 220, 255, 0.4);
+            background: rgba(94, 220, 255, 0.06);
+        }
+    </style>
+</head>
+<body class="p-3 sm:p-5 gap-4">
+
+    <!-- Deep Space Background & Animated Orbs -->
+    <div class="background">
+        <div class="orb one"></div>
+        <div class="orb two"></div>
+        <div class="orb three"></div>
+    </div>
+    <div class="mouse-glow"></div>
+
+    <!-- Top Header Navigation Bar -->
+    <header class="z-50 w-full flex-shrink-0">
+        <nav class="glass rounded-2xl px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+            <!-- Brand Emblem & Title -->
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-cyan-400 to-purple-600 flex items-center justify-center font-black text-slate-900 text-lg shadow-lg shadow-cyan-500/30">
+                    <i class="fa-solid fa-play -rotate-90 text-sm"></i>
+                </div>
+                <div>
+                    <h1 class="font-extrabold text-lg sm:text-xl tracking-tight">Geometry<span class="text-cyan-400">.Solver</span></h1>
+                    <span class="text-[10px] text-cyan-200/80 font-medium tracking-wide uppercase">Triangle Angle Sum & Classification Engine</span>
+                </div>
+            </div>
+
+            <!-- Center Mode Switcher Pill Bar (3 Dedicated Modes) -->
+            <div class="flex flex-wrap items-center bg-black/40 p-1 rounded-2xl border border-white/10 gap-1">
+                <button type="button" id="modeAnglesBtn" class="mode-pill px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all bg-cyan-500/30 border border-cyan-400 text-white" title="Solve Interior, Exterior, Bowtie, and Split Triangle Angles">
+                    <i class="fa-solid fa-compass-drafting text-cyan-300"></i>
+                    <span>Angle Sum & Exterior ∠s</span>
+                </button>
+                <button type="button" id="modeClassifyBtn" class="mode-pill px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all text-slate-300 hover:text-white border border-transparent" title="Classify Triangles by Angles and by Sides">
+                    <i class="fa-solid fa-shapes text-purple-300"></i>
+                    <span>Classify Triangles</span>
+                </button>
+                <button type="button" id="modeSideAlgBtn" class="mode-pill px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all text-slate-300 hover:text-white border border-transparent" title="Solve Equilateral & Isosceles Side Algebra for x">
+                    <i class="fa-solid fa-ruler-combined text-emerald-300"></i>
+                    <span>Side Algebra (x)</span>
+                </button>
+            </div>
+
+            <!-- Right Action Controls -->
+            <div class="flex flex-wrap items-center gap-2">
+                <button type="button" id="theoremsBtn" class="ui-btn px-3 py-1.5 rounded-xl text-xs flex items-center gap-1.5" title="Open 3.02 Triangle Theorems & Classification Reference">
+                    <i class="fa-solid fa-book-open text-amber-300"></i>
+                    <span>3.02 Theorems</span>
+                </button>
+                <button type="button" id="recenterBtn" class="ui-btn px-3 py-1.5 rounded-xl text-xs flex items-center gap-1.5" title="Reset Canvas Pan & Zoom">
+                    <i class="fa-solid fa-crosshairs text-cyan-300"></i>
+                    <span>Recenter</span>
+                </button>
+                <button type="button" id="copySolutionBtn" class="ui-btn px-3 py-1.5 rounded-xl text-xs flex items-center gap-1.5" title="Copy Step-by-Step Work to Clipboard">
+                    <i class="fa-regular fa-copy text-emerald-300"></i>
+                    <span>Copy Solution</span>
+                </button>
+            </div>
+        </nav>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="flex-1 flex flex-col lg:flex-row gap-4 min-h-0 w-full relative z-10 lg:overflow-hidden">
+
+        <!-- Left Scrollable Sidebar -->
+        <aside class="w-full lg:w-[400px] flex-shrink-0 glass rounded-3xl p-4 flex flex-col gap-3 overflow-y-auto max-h-full">
+
+            <!-- =================================================================
+                 CARD 1: TAILORED MODE INPUTS & PROCEDURAL GENERATOR (.glass-inner)
+                 ================================================================= -->
+            <div class="glass-inner rounded-2xl p-3.5 border border-white/10 flex flex-col gap-3">
+                <div class="flex items-center justify-between border-b border-white/10 pb-1.5">
+                    <span id="inputCardTitle" class="text-[11px] font-bold text-cyan-400 uppercase tracking-widest">
+                        <i class="fa-solid fa-sliders mr-1"></i> Angle Sum & Exterior ∠s
+                    </span>
+                    <button type="button" id="clearInputsBtn" class="text-[10px] font-bold text-slate-400 hover:text-rose-300 uppercase tracking-wider transition-colors" title="Clear current inputs">
+                        <i class="fa-solid fa-eraser mr-1"></i> Clear
+                    </button>
+                </div>
+
+                <!-- MODE 1 PANEL: Angle Sum & Exterior Angles -->
+                <div id="panelAngles" class="flex flex-col gap-2.5">
+                    <div>
+                        <label for="topologySelect" class="text-[10px] font-bold text-purple-300 uppercase tracking-wider block mb-1">
+                            Diagram Topology
+                        </label>
+                        <select id="topologySelect" class="w-full ui-input rounded-xl px-3 py-2 text-xs font-semibold text-cyan-100">
+                            <option value="single">Single Triangle (Interior ∠s = 180°)</option>
+                            <option value="exterior">Exterior Angle Theorem (Ext ∠ = Remote 1 + Remote 2)</option>
+                            <option value="bowtie">Bowtie / Vertical △s (Shared Vertical Vertex)</option>
+                            <option value="split">Split Triangle (Linear Pair Base Cevian)</option>
+                        </select>
+                    </div>
+
+                    <p id="topologyHint" class="text-[10.5px] text-slate-300 leading-snug bg-white/5 px-2.5 py-1.5 rounded-lg border border-white/10">
+                        Enter numbers (e.g. <span class="font-mono text-cyan-300">54</span>), linear expressions (e.g. <span class="font-mono text-cyan-300">5x - 2</span>), or <span class="font-mono text-amber-300">?</span> for the unknown angle.
+                    </p>
+
+                    <!-- Dynamic Topology Inputs Container -->
+                    <div id="topologyInputsGrid" class="grid grid-cols-3 gap-2">
+                        <!-- Populated dynamically per topology -->
+                    </div>
+                </div>
+
+                <!-- MODE 2 PANEL: Classify Triangles -->
+                <div id="panelClassify" class="hidden flex-col gap-2.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-[10px] font-bold text-purple-300 uppercase tracking-wider">Interior Angles (°)</span>
+                        <div class="flex flex-wrap gap-1">
+                            <button type="button" id="quickRightBtn" class="ui-btn px-2 py-0.5 rounded-md text-[9.5px] text-emerald-200" title="Set ∠C = 90°">Mark Right ∠</button>
+                            <button type="button" id="quick2SidesBtn" class="ui-btn px-2 py-0.5 rounded-md text-[9.5px] text-cyan-200" title="Make 2 sides congruent">2 Sides ≅</button>
+                            <button type="button" id="quick3SidesBtn" class="ui-btn px-2 py-0.5 rounded-md text-[9.5px] text-purple-200" title="Make all 3 sides congruent">3 Sides ≅</button>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-2">
+                        <div>
+                            <label for="clsAngA" class="text-[10px] font-mono text-cyan-300 block mb-0.5">∠A (°)</label>
+                            <input type="text" id="clsAngA" placeholder="e.g. 50" class="w-full ui-input rounded-xl px-2.5 py-1.5 text-xs font-mono text-white">
+                        </div>
+                        <div>
+                            <label for="clsAngB" class="text-[10px] font-mono text-cyan-300 block mb-0.5">∠B (°)</label>
+                            <input type="text" id="clsAngB" placeholder="e.g. 60" class="w-full ui-input rounded-xl px-2.5 py-1.5 text-xs font-mono text-white">
+                        </div>
+                        <div>
+                            <label for="clsAngC" class="text-[10px] font-mono text-cyan-300 block mb-0.5">∠C (°)</label>
+                            <input type="text" id="clsAngC" placeholder="auto" class="w-full ui-input rounded-xl px-2.5 py-1.5 text-xs font-mono text-white">
+                        </div>
+                    </div>
+
+                    <div class="flex items-center justify-between gap-2 pt-1">
+                        <span class="text-[10px] font-bold text-purple-300 uppercase tracking-wider">Side Lengths (Optional)</span>
+                        <select id="clsUnitSelect" class="ui-input rounded-lg px-2 py-0.5 text-[10px] font-mono text-cyan-200">
+                            <option value="cm">cm</option>
+                            <option value="in">in</option>
+                            <option value="ft">ft</option>
+                            <option value="m">m</option>
+                            <option value="mm">mm</option>
+                        </select>
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-2">
+                        <div>
+                            <label for="clsSideA" class="text-[10px] font-mono text-purple-300 block mb-0.5">Side a (BC)</label>
+                            <input type="text" id="clsSideA" placeholder="e.g. 7" class="w-full ui-input rounded-xl px-2.5 py-1.5 text-xs font-mono text-white">
+                        </div>
+                        <div>
+                            <label for="clsSideB" class="text-[10px] font-mono text-purple-300 block mb-0.5">Side b (AC)</label>
+                            <input type="text" id="clsSideB" placeholder="e.g. 9" class="w-full ui-input rounded-xl px-2.5 py-1.5 text-xs font-mono text-white">
+                        </div>
+                        <div>
+                            <label for="clsSideC" class="text-[10px] font-mono text-purple-300 block mb-0.5">Side c (AB)</label>
+                            <input type="text" id="clsSideC" placeholder="e.g. 11" class="w-full ui-input rounded-xl px-2.5 py-1.5 text-xs font-mono text-white">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- MODE 3 PANEL: Side Algebra (x) -->
+                <div id="panelSideAlg" class="hidden flex-col gap-2.5">
+                    <div class="grid grid-cols-2 gap-1.5 bg-black/40 p-1 rounded-xl border border-white/10">
+                        <button type="button" id="algEquiBtn" class="py-1.5 px-2 rounded-lg text-[11px] font-bold bg-cyan-500/30 border border-cyan-400 text-white transition-all">
+                            Equilateral (3 ≅)
+                        </button>
+                        <button type="button" id="algIsoBtn" class="py-1.5 px-2 rounded-lg text-[11px] font-bold text-slate-300 hover:text-white border border-transparent transition-all">
+                            Isosceles (2 Legs ≅)
+                        </button>
+                    </div>
+
+                    <div class="grid grid-cols-12 gap-2 items-end">
+                        <div class="col-span-5">
+                            <label for="algVertsInput" class="text-[10px] font-bold text-purple-300 uppercase tracking-wider block mb-0.5">
+                                Vertices (3 Letters)
+                            </label>
+                            <input type="text" id="algVertsInput" maxlength="3" value="JKL" class="w-full ui-input rounded-xl px-2.5 py-1.5 text-xs font-mono uppercase text-cyan-200 tracking-widest">
+                        </div>
+                        <div id="isoLegsSelectWrap" class="col-span-7 hidden">
+                            <label for="isoLegsSelect" class="text-[10px] font-bold text-amber-300 uppercase tracking-wider block mb-0.5">
+                                Congruent Legs
+                            </label>
+                            <select id="isoLegsSelect" class="w-full ui-input rounded-xl px-2 py-1.5 text-xs font-mono text-amber-200">
+                                <option value="0-1">Side 1 ≅ Side 2</option>
+                                <option value="1-2">Side 2 ≅ Side 3</option>
+                                <option value="0-2">Side 1 ≅ Side 3</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-2">
+                        <div>
+                            <label id="algSide1Label" for="algSide1" class="text-[10px] font-mono text-cyan-300 block mb-0.5">JK</label>
+                            <input type="text" id="algSide1" placeholder="13x + 5" class="w-full ui-input rounded-xl px-2.5 py-1.5 text-xs font-mono text-white">
+                        </div>
+                        <div>
+                            <label id="algSide2Label" for="algSide2" class="text-[10px] font-mono text-cyan-300 block mb-0.5">KL</label>
+                            <input type="text" id="algSide2" placeholder="17x - 19" class="w-full ui-input rounded-xl px-2.5 py-1.5 text-xs font-mono text-white">
+                        </div>
+                        <div>
+                            <label id="algSide3Label" for="algSide3" class="text-[10px] font-mono text-cyan-300 block mb-0.5">JL</label>
+                            <input type="text" id="algSide3" placeholder="8x + 35" class="w-full ui-input rounded-xl px-2.5 py-1.5 text-xs font-mono text-white">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Solve CTA Button -->
+                <button type="button" id="solveNowBtn" class="w-full ui-btn ui-btn-primary py-2 rounded-xl text-xs flex items-center justify-center gap-1.5">
+                    <i class="fa-solid fa-bolt"></i> Solve & Visualize Triangle
+                </button>
+
+                <!-- Procedural Random Problem Generator Bar -->
+                <div class="pt-1 border-t border-white/10">
+                    <div class="flex items-center justify-between mb-1.5">
+                        <span class="text-[10px] text-slate-400 font-bold uppercase tracking-wider">
+                            <i class="fa-solid fa-dice text-cyan-400 mr-1"></i> Random Problem Generator:
+                        </span>
+                        <span class="text-[9px] text-slate-400 font-mono">Fresh values every click</span>
+                    </div>
+                    <div class="flex flex-wrap gap-1.5">
+                        <button type="button" data-rand="interior" class="rand-btn ui-btn px-2 py-1 rounded-lg text-[10px] font-semibold text-cyan-200">Interior ∠s</button>
+                        <button type="button" data-rand="exterior" class="rand-btn ui-btn px-2 py-1 rounded-lg text-[10px] font-semibold text-purple-200">Exterior ∠</button>
+                        <button type="button" data-rand="algebra_ang" class="rand-btn ui-btn px-2 py-1 rounded-lg text-[10px] font-semibold text-amber-200">Algebraic ∠s</button>
+                        <button type="button" data-rand="bowtie" class="rand-btn ui-btn px-2 py-1 rounded-lg text-[10px] font-semibold text-pink-200">Bowtie △s</button>
+                        <button type="button" data-rand="split" class="rand-btn ui-btn px-2 py-1 rounded-lg text-[10px] font-semibold text-indigo-200">Split △s</button>
+                        <button type="button" data-rand="classify" class="rand-btn ui-btn px-2 py-1 rounded-lg text-[10px] font-semibold text-emerald-200">Classify △</button>
+                        <button type="button" data-rand="equilateral_x" class="rand-btn ui-btn px-2 py-1 rounded-lg text-[10px] font-semibold text-teal-200">Equilateral x</button>
+                        <button type="button" data-rand="isosceles_x" class="rand-btn ui-btn px-2 py-1 rounded-lg text-[10px] font-semibold text-sky-200">Isosceles x</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- =================================================================
+                 CARD 2: FINAL ANSWER & CLASSIFICATION BADGES (.glass-inner)
+                 ================================================================= -->
+            <div class="glass-inner rounded-2xl p-3.5 border border-white/10 flex flex-col gap-2">
+                <div class="flex items-center justify-between border-b border-white/10 pb-1.5">
+                    <span class="text-[11px] font-bold text-purple-400 uppercase tracking-widest">
+                        <i class="fa-solid fa-bullseye mr-1"></i> Exact Solution & Classification
+                    </span>
+                    <span id="verifyBadge" class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-400/40">
+                        Verified ✓
+                    </span>
+                </div>
+
+                <div id="answerBanner" class="bg-gradient-to-r from-cyan-500/15 to-purple-500/15 border border-cyan-400/30 rounded-xl p-2.5 flex flex-col gap-1">
+                    <div id="primaryAnswerText" class="font-mono text-xs sm:text-sm font-extrabold text-cyan-300 break-words">
+                        m∠C = 64°
+                    </div>
+                    <div id="secondaryAnswerText" class="font-mono text-[11px] text-slate-300 break-words">
+                        ∠A = 52°, ∠B = 64°, ∠C = 64° (Sum = 180°)
+                    </div>
+                </div>
+
+                <!-- Classification Badges (By Angles & By Sides) -->
+                <div class="grid grid-cols-2 gap-2">
+                    <div class="bg-white/5 border border-white/10 rounded-xl px-2.5 py-1.5 flex items-center justify-between">
+                        <span class="text-[9.5px] uppercase font-bold text-slate-400">By Angles:</span>
+                        <span id="angleClassBadge" class="font-mono text-[11px] font-extrabold text-cyan-300">Acute</span>
+                    </div>
+                    <div class="bg-white/5 border border-white/10 rounded-xl px-2.5 py-1.5 flex items-center justify-between">
+                        <span class="text-[9.5px] uppercase font-bold text-slate-400">By Sides:</span>
+                        <span id="sideClassBadge" class="font-mono text-[11px] font-extrabold text-purple-300">Isosceles</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- =================================================================
+                 CARD 3: STEP-BY-STEP BREAKDOWN (.glass-inner)
+                 ================================================================= -->
+            <div class="glass-inner rounded-2xl p-3.5 border border-white/10 flex-1 flex flex-col min-h-[200px]">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-[11px] font-bold text-cyan-400 uppercase tracking-widest">
+                        <i class="fa-solid fa-list-ol mr-1"></i> Step-by-Step Breakdown
+                    </span>
+                    <button type="button" id="sidebarCopyBtn" class="text-[10px] font-bold text-cyan-300 hover:text-white uppercase tracking-wider flex items-center gap-1 transition-colors">
+                        <i class="fa-regular fa-copy"></i> Copy
+                    </button>
+                </div>
+
+                <div id="stepsContainer" class="flex-1 overflow-y-auto pr-1 flex flex-col gap-2">
+                    <!-- Populated dynamically -->
+                </div>
+            </div>
+
+        </aside>
+
+        <!-- Right Interactive HTML5 Canvas Container -->
+        <section id="canvasContainer" class="flex-1 glass rounded-3xl relative h-full w-full min-h-[380px] flex flex-col overflow-hidden shadow-2xl">
+            <canvas id="triangleCanvas"></canvas>
+
+            <!-- Top-Left Interactive Hint -->
+            <div class="absolute top-4 left-4 glass-inner px-3 py-1 rounded-full border border-white/10 text-[10px] font-medium text-slate-300 backdrop-blur-md pointer-events-none hidden sm:flex items-center gap-1.5">
+                <i class="fa-solid fa-hand-pointer text-cyan-400"></i> Drag to pan • Scroll to zoom • Hover vertices/angles for exact measures
+            </div>
+
+            <!-- Top-Right Canvas Mode Badge -->
+            <div id="canvasModeBadge" class="absolute top-4 right-4 glass-inner px-3 py-1 rounded-full border border-cyan-400/30 text-[10px] font-bold text-cyan-300 uppercase tracking-widest backdrop-blur-md shadow-lg flex items-center gap-1.5 pointer-events-none">
+                <i class="fa-solid fa-compass-drafting"></i> Proportional Diagram
+            </div>
+
+            <!-- Bottom-Left Canvas Legend Pill -->
+            <div class="absolute bottom-4 left-4 glass-inner p-2.5 rounded-2xl border border-white/10 flex flex-col gap-1.5 backdrop-blur-md pointer-events-none">
+                <div class="flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-purple-200">
+                    <div class="w-3 h-1 rounded bg-[#a329ff] shadow-[0_0_8px_#a329ff]"></div> <span>Given Sides & Interior Angles</span>
+                </div>
+                <div class="flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-cyan-300">
+                    <div class="w-3 h-1 rounded bg-[#5edcff] shadow-[0_0_8px_#5edcff]"></div> <span>Solved Unknowns & Exterior Rays</span>
+                </div>
+                <div class="flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-emerald-300">
+                    <div class="w-3 h-1 rounded bg-[#34d399] shadow-[0_0_8px_#34d399]"></div> <span>Congruence Ticks & 90° Markers</span>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- 3.02 Theorems & Classification Reference Modal -->
+    <div id="theoremsModal" class="hidden fixed inset-0 z-[200] bg-black/75 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="glass rounded-3xl w-full max-w-3xl max-h-[85vh] flex flex-col overflow-hidden border border-cyan-400/30 shadow-2xl">
+            <div class="px-5 py-4 border-b border-white/15 flex items-center justify-between gap-3">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-xl bg-amber-400/20 border border-amber-400/40 flex items-center justify-center text-amber-300">
+                        <i class="fa-solid fa-book-open"></i>
+                    </div>
+                    <div>
+                        <h2 class="font-extrabold text-base sm:text-lg text-white">3.02 Triangle Theorems & Classification Reference</h2>
+                        <p class="text-[11px] text-slate-300">Core theorems used by the Geometry.Triangles calculation engine</p>
+                    </div>
+                </div>
+                <button type="button" id="closeTheoremsModalBtn" class="ui-btn px-3 py-1.5 rounded-xl text-xs text-slate-200 hover:text-white">
+                    <i class="fa-solid fa-xmark mr-1"></i> Close
+                </button>
+            </div>
+
+            <div class="p-5 overflow-y-auto grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                <div class="glass-inner rounded-2xl p-4 border border-cyan-400/25">
+                    <span class="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-400/30">Angle Sum</span>
+                    <h3 class="font-bold text-sm text-white mt-2 mb-1">Triangle Angle Sum Theorem</h3>
+                    <p class="text-xs text-slate-300 leading-relaxed mb-2">The sum of the measures of the three interior angles of any triangle is always <span class="font-mono text-cyan-300 font-bold">180°</span>.</p>
+                    <div class="font-mono text-xs bg-black/40 px-3 py-2 rounded-xl border border-white/10 text-cyan-200">
+                        m∠A + m∠B + m∠C = 180°
+                    </div>
+                </div>
+
+                <div class="glass-inner rounded-2xl p-4 border border-purple-400/25">
+                    <span class="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-400/30">Exterior Angle</span>
+                    <h3 class="font-bold text-sm text-white mt-2 mb-1">Exterior Angle Theorem</h3>
+                    <p class="text-xs text-slate-300 leading-relaxed mb-2">The measure of an exterior angle of a triangle equals the sum of the measures of its two non-adjacent (remote) interior angles.</p>
+                    <div class="font-mono text-xs bg-black/40 px-3 py-2 rounded-xl border border-white/10 text-purple-200">
+                        m∠Exterior = m∠Remote₁ + m∠Remote₂
+                    </div>
+                </div>
+
+                <div class="glass-inner rounded-2xl p-4 border border-emerald-400/25">
+                    <span class="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">Angle Taxonomy</span>
+                    <h3 class="font-bold text-sm text-white mt-2 mb-1">Classification by Angles</h3>
+                    <ul class="text-xs text-slate-300 space-y-1.5 mt-1">
+                        <li><strong class="text-cyan-300">Equiangular:</strong> All 3 interior angles are congruent (<span class="font-mono">60°, 60°, 60°</span>).</li>
+                        <li><strong class="text-cyan-300">Acute:</strong> All 3 interior angles measure strictly less than <span class="font-mono">90°</span>.</li>
+                        <li><strong class="text-emerald-300">Right:</strong> Contains exactly one <span class="font-mono">90°</span> right angle.</li>
+                        <li><strong class="text-amber-300">Obtuse:</strong> Contains one angle greater than <span class="font-mono">90°</span>.</li>
+                    </ul>
+                </div>
+
+                <div class="glass-inner rounded-2xl p-4 border border-amber-400/25">
+                    <span class="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/30">Side Taxonomy</span>
+                    <h3 class="font-bold text-sm text-white mt-2 mb-1">Classification by Sides</h3>
+                    <ul class="text-xs text-slate-300 space-y-1.5 mt-1">
+                        <li><strong class="text-purple-300">Equilateral:</strong> All 3 sides have equal length (<span class="font-mono">AB = BC = AC</span>). Also equiangular!</li>
+                        <li><strong class="text-cyan-300">Isosceles:</strong> At least 2 sides have equal length (congruent legs & congruent base angles).</li>
+                        <li><strong class="text-slate-200">Scalene:</strong> All 3 sides have different lengths (no congruent sides).</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Coordinate Hover Tooltip & Toast Container -->
+    <div id="tooltip"></div>
+    <div class="toast-container" id="toastContainer"></div>
+
+    <script>
+        /* ==========================================================================
+           1. AMBIENT POINTER GLOW & TOAST NOTIFICATIONS
+           ========================================================================== */
+        const mouseGlow = document.querySelector('.mouse-glow');
+        window.addEventListener('mousemove', (e) => {
+            mouseGlow.style.left = e.clientX + 'px';
+            mouseGlow.style.top = e.clientY + 'px';
+        });
+
+        function showToast(message) {
+            const toast = document.createElement('div');
+            toast.className = 'toast flex items-center gap-2';
+            toast.innerHTML = `<i class="fa-solid fa-circle-info text-cyan-400"></i> ${message}`;
+            document.getElementById('toastContainer').appendChild(toast);
+
+            setTimeout(() => toast.classList.add('show'), 10);
+            setTimeout(() => {
+                toast.classList.remove('show');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        /* ==========================================================================
+           2. RATIONAL ARITHMETIC & LINEAR ALGEBRAIC EXPRESSION PARSER (m*x + b)
+           ========================================================================== */
+        function gcd(a, b) {
+            a = Math.abs(Math.round(a));
+            b = Math.abs(Math.round(b));
+            while (b !== 0) {
+                const t = b;
+                b = a % b;
+                a = t;
+            }
+            return a || 1;
+        }
+
+        function formatCleanNumber(val) {
+            if (!Number.isFinite(val)) return '0';
+            if (Math.abs(val - Math.round(val)) < 1e-6) return String(Math.round(val));
+            // Check simple clean fractions up to denominator 24
+            for (let d = 2; d <= 24; d++) {
+                const n = Math.round(val * d);
+                if (Math.abs(val - n / d) < 1e-6) {
+                    const g = gcd(n, d);
+                    return `${n / g}/${d / g}`;
+                }
+            }
+            return Number(val.toFixed(2)).toString();
+        }
+
+        // Parses a linear expression in a single variable (e.g. "5x - 2", "3(x + 4) - 1", "1/2 x + 10", "54", "?")
+        function parseLinearExpr(raw) {
+            const cleaned = (raw || '').trim().replace(/°/g, '');
+            if (!cleaned || cleaned === '?') {
+                return { isUnknown: true, raw: '?' };
+            }
+
+            const varMatch = cleaned.match(/[a-zA-Z]/);
+            const varName = varMatch ? varMatch[0] : null;
+
+            function evalAt(xVal) {
+                let expr = cleaned;
+                if (varName) {
+                    expr = expr
+                        .replace(new RegExp(`(\\d|\\))\\s*(${varName}|\\()`, 'g'), '$1*$2')
+                        .replace(new RegExp(`(${varName})\\s*(\\d|\\()`, 'g'), '$1*$2')
+                        .replace(new RegExp(`\\b${varName}\\b`, 'g'), `(${xVal})`);
+                } else {
+                    expr = expr.replace(/(\d|\))\s*\(/g, '$1*(');
+                }
+                if (!/^[0-9+\-*/().\s]+$/.test(expr)) return null;
+                try {
+                    const res = Function(`"use strict"; return (${expr});`)();
+                    return typeof res === 'number' && Number.isFinite(res) ? res : null;
+                } catch {
+                    return null;
+                }
+            }
+
+            const y0 = evalAt(0);
+            const y1 = evalAt(1);
+            const y2 = evalAt(2);
+            if (y0 === null || y1 === null || y2 === null) {
+                throw new Error(`Invalid expression: "${raw}"`);
+            }
+
+            const m = y1 - y0;
+            const mCheck = y2 - y1;
+            if (Math.abs(m - mCheck) > 1e-5) {
+                throw new Error(`Expression "${raw}" must be linear (degree 1).`);
+            }
+
+            return {
+                isUnknown: false,
+                m: Math.abs(m) < 1e-9 ? 0 : m,
+                b: Math.abs(y0) < 1e-9 ? 0 : y0,
+                varName: Math.abs(m) < 1e-9 ? null : varName,
+                raw: cleaned,
+                evalWith(x) {
+                    return this.m * x + this.b;
+                }
+            };
+        }
+
+        function formatLinear(m, b, v = 'x') {
+            const parts = [];
+            if (Math.abs(m) > 1e-9) {
+                if (Math.abs(m - 1) < 1e-9) parts.push(v);
+                else if (Math.abs(m + 1) < 1e-9) parts.push(`-${v}`);
+                else parts.push(`${formatCleanNumber(m)}${v}`);
+            }
+            if (Math.abs(b) > 1e-9 || parts.length === 0) {
+                if (parts.length === 0) parts.push(formatCleanNumber(b));
+                else parts.push(b > 0 ? `+ ${formatCleanNumber(b)}` : `- ${formatCleanNumber(Math.abs(b))}`);
+            }
+            return parts.join(' ');
+        }
+
+        function solveLinearEquality(lhs, rhs, varName = 'x') {
+            // Solve lhs.m * x + lhs.b = rhs.m * x + rhs.b
+            const dm = lhs.m - rhs.m;
+            const db = rhs.b - lhs.b;
+            if (Math.abs(dm) < 1e-9) {
+                if (Math.abs(db) < 1e-9) {
+                    throw new Error("Identity equation (infinitely many solutions). Provide distinct expressions.");
+                }
+                throw new Error("Inconsistent equation (no solution exists for these expressions).");
+            }
+            const x = db / dm;
+            return { x, varName };
+        }
+
+        /* ==========================================================================
+           3. TOPOLOGY CONFIGURATIONS FOR MODE 1 ("ANGLE SUM & EXTERIOR ∠s")
+           ========================================================================== */
+        const TOPOLOGIES = {
+            single: {
+                hint: 'Enter numbers (e.g. 54), linear expressions in x (e.g. 5x - 2), or "?" for the unknown angle.',
+                fields: [
+                    { id: 'angA', label: '∠A (Left)', placeholder: '52' },
+                    { id: 'angB', label: '∠B (Top)', placeholder: '64' },
+                    { id: 'angC', label: '∠C (Right)', placeholder: '?' }
+                ]
+            },
+            exterior: {
+                hint: 'Exterior Angle Theorem: m∠Ext = m∠Remote 1 + m∠Remote 2. Use numbers, expressions in x, or "?".',
+                fields: [
+                    { id: 'rem1', label: 'Remote ∠1 (Top)', placeholder: '48' },
+                    { id: 'rem2', label: 'Remote ∠2 (Left)', placeholder: '67' },
+                    { id: 'extAng', label: 'Exterior ∠', placeholder: '?' }
+                ]
+            },
+            bowtie: {
+                hint: 'Two triangles intersect at a shared vertex forming congruent Vertical Angles. Leave unknown angles as "?".',
+                fields: [
+                    { id: 'lRem1', label: 'Left Top ∠1', placeholder: '42' },
+                    { id: 'lRem2', label: 'Left Bot ∠2', placeholder: '63' },
+                    { id: 'lVert', label: 'Left Vertex ∠', placeholder: '?' },
+                    { id: 'rVert', label: 'Right Vertex ∠', placeholder: '?' },
+                    { id: 'rRem1', label: 'Right Top ∠3', placeholder: '51' },
+                    { id: 'rRem2', label: 'Right Bot ∠4', placeholder: '?' }
+                ]
+            },
+            split: {
+                hint: 'A large triangle split into Left & Right sub-triangles by a cevian meeting the base at a Linear Pair (180°).',
+                fields: [
+                    { id: 'sLeftBase', label: 'Left Base ∠', placeholder: '58' },
+                    { id: 'sLeftTop', label: 'Top-Left ∠1', placeholder: '44' },
+                    { id: 'sMidLeft', label: 'Inner-Left Base', placeholder: '?' },
+                    { id: 'sMidRight', label: 'Inner-Right Base', placeholder: '?' },
+                    { id: 'sRightTop', label: 'Top-Right ∠2', placeholder: '?' },
+                    { id: 'sRightBase', label: 'Right Base ∠', placeholder: '49' }
+                ]
+            }
+        };
+
+        /* ==========================================================================
+           4. APPLICATION STATE
+           ========================================================================== */
+        const state = {
+            mode: 'angles',         // 'angles' | 'classify' | 'side_algebra'
+            topology: 'single',     // 'single' | 'exterior' | 'bowtie' | 'split'
+            algebraType: 'equilateral', // 'equilateral' | 'isosceles'
+            solution: null,
+            copyText: '',
+
+            // Canvas camera pan & zoom
+            camX: 0,
+            camY: 0,
+            scale: 1,
+            isDragging: false,
+            dragStart: { x: 0, y: 0 },
+            hoverTargets: []
+        };
+
+        /* ==========================================================================
+           5. MODE 1 SOLVER: ANGLE SUM, EXTERIOR ANGLE, BOWTIE & SPLIT TRIANGLES
+           ========================================================================== */
+        function solveModeAngles() {
+            const topo = state.topology;
+            const steps = [];
+            const vals = {};
+            TOPOLOGIES[topo].fields.forEach(f => {
+                const el = document.getElementById(`inp_${f.id}`);
+                vals[f.id] = parseLinearExpr(el ? el.value : '?');
+            });
+
+            if (topo === 'single') {
+                const { angA, angB, angC } = vals;
+                const items = [
+                    { name: '∠A', expr: angA },
+                    { name: '∠B', expr: angB },
+                    { name: '∠C', expr: angC }
+                ];
+                const unknowns = items.filter(it => it.expr.isUnknown);
+                const hasVar = items.find(it => !it.expr.isUnknown && it.expr.varName);
+
+                let aVal, bVal, cVal, xSolved = null, varName = 'x';
+
+                if (unknowns.length === 0 && hasVar) {
+                    varName = hasVar.expr.varName;
+                    const totM = angA.m + angB.m + angC.m;
+                    const totB = angA.b + angB.b + angC.b;
+
+                    steps.push({
+                        title: 'Triangle Angle Sum Theorem',
+                        detail: `m∠A + m∠B + m∠C = 180°`
+                    });
+                    steps.push({
+                        title: 'Substitute Given Expressions',
+                        detail: `(${angA.raw}) + (${angB.raw}) + (${angC.raw}) = 180`
+                    });
+                    steps.push({
+                        title: 'Combine Like Terms',
+                        detail: `${formatLinear(totM, totB, varName)} = 180`
+                    });
+
+                    const sol = solveLinearEquality({ m: totM, b: totB }, { m: 0, b: 180 }, varName);
+                    xSolved = sol.x;
+                    steps.push({
+                        title: `Solve for ${varName}`,
+                        detail: `${formatLinear(totM, 0, varName)} = ${formatCleanNumber(180 - totB)}  ⇒  ${varName} = ${formatCleanNumber(xSolved)}`
+                    });
+
+                    aVal = angA.evalWith(xSolved);
+                    bVal = angB.evalWith(xSolved);
+                    cVal = angC.evalWith(xSolved);
+
+                    steps.push({
+                        title: 'Evaluate Each Interior Angle',
+                        detail: `m∠A = ${formatCleanNumber(aVal)}°,  m∠B = ${formatCleanNumber(bVal)}°,  m∠C = ${formatCleanNumber(cVal)}°`
+                    });
+                } else if (unknowns.length === 1 && !hasVar) {
+                    const knowns = items.filter(it => !it.expr.isUnknown);
+                    const unk = unknowns[0];
+                    const sumKnown = knowns[0].expr.b + knowns[1].expr.b;
+                    const missing = 180 - sumKnown;
+
+                    steps.push({
+                        title: 'Triangle Angle Sum Theorem',
+                        detail: `m∠A + m∠B + m∠C = 180°`
+                    });
+                    steps.push({
+                        title: 'Substitute Known Angles',
+                        detail: `${formatCleanNumber(knowns[0].expr.b)}° + ${formatCleanNumber(knowns[1].expr.b)}° + m${unk.name} = 180°`
+                    });
+                    steps.push({
+                        title: 'Subtraction Property of Equality',
+                        detail: `m${unk.name} = 180° − ${formatCleanNumber(sumKnown)}° = ${formatCleanNumber(missing)}°`
+                    });
+
+                    aVal = angA.isUnknown ? missing : angA.b;
+                    bVal = angB.isUnknown ? missing : angB.b;
+                    cVal = angC.isUnknown ? missing : angC.b;
+                } else if (unknowns.length === 0 && !hasVar) {
+                    aVal = angA.b;
+                    bVal = angB.b;
+                    cVal = angC.b;
+                    const sum = aVal + bVal + cVal;
+                    steps.push({
+                        title: 'Triangle Angle Sum Verification',
+                        detail: `${formatCleanNumber(aVal)}° + ${formatCleanNumber(bVal)}° + ${formatCleanNumber(cVal)}° = ${formatCleanNumber(sum)}°`
+                    });
+                    if (Math.abs(sum - 180) > 1e-4) {
+                        throw new Error(`Invalid triangle: interior angles sum to ${formatCleanNumber(sum)}° instead of 180°.`);
+                    }
+                } else {
+                    throw new Error('Provide at least two known angles (or three algebraic expressions in x).');
+                }
+
+                if (aVal <= 0 || bVal <= 0 || cVal <= 0 || Math.abs(aVal + bVal + cVal - 180) > 1e-3) {
+                    throw new Error(`Angle measures must be positive and sum to 180° (got ${formatCleanNumber(aVal)}°, ${formatCleanNumber(bVal)}°, ${formatCleanNumber(cVal)}°).`);
+                }
+
+                const cls = classifyAnglesOnly([aVal, bVal, cVal]);
+                const primaryStr = xSolved !== null
+                    ? `${varName} = ${formatCleanNumber(xSolved)}  |  ∠A=${formatCleanNumber(aVal)}°, ∠B=${formatCleanNumber(bVal)}°, ∠C=${formatCleanNumber(cVal)}°`
+                    : `m${unknowns[0] ? unknowns[0].name : '∠C'} = ${formatCleanNumber(unknowns[0] ? (unknowns[0].name === '∠A' ? aVal : unknowns[0].name === '∠B' ? bVal : cVal) : cVal)}°`;
+
+                return {
+                    kind: 'single',
+                    angles: { A: aVal, B: bVal, C: cVal },
+                    xSolved,
+                    varName,
+                    primaryAnswer: primaryStr,
+                    secondaryAnswer: `Interior Angles: ${formatCleanNumber(aVal)}°, ${formatCleanNumber(bVal)}°, ${formatCleanNumber(cVal)}° (Sum = 180°)`,
+                    angleClass: cls.angleClass,
+                    sideClass: cls.impliedSideClass,
+                    steps
+                };
+            }
+
+            if (topo === 'exterior') {
+                const { rem1, rem2, extAng } = vals;
+                const items = [
+                    { name: 'Remote ∠1', expr: rem1 },
+                    { name: 'Remote ∠2', expr: rem2 },
+                    { name: 'Exterior ∠', expr: extAng }
+                ];
+                const unknowns = items.filter(it => it.expr.isUnknown);
+                const hasVar = items.find(it => !it.expr.isUnknown && it.expr.varName);
+
+                let r1Val, r2Val, extVal, xSolved = null, varName = 'x';
+
+                if (unknowns.length === 0 && hasVar) {
+                    varName = hasVar.expr.varName;
+                    steps.push({
+                        title: 'Exterior Angle Theorem',
+                        detail: `m∠Exterior = m∠Remote 1 + m∠Remote 2`
+                    });
+                    steps.push({
+                        title: 'Set Up Algebraic Equation',
+                        detail: `${extAng.raw} = (${rem1.raw}) + (${rem2.raw})`
+                    });
+                    const rhsM = rem1.m + rem2.m;
+                    const rhsB = rem1.b + rem2.b;
+                    steps.push({
+                        title: 'Combine Like Terms',
+                        detail: `${formatLinear(extAng.m, extAng.b, varName)} = ${formatLinear(rhsM, rhsB, varName)}`
+                    });
+                    const sol = solveLinearEquality(extAng, { m: rhsM, b: rhsB }, varName);
+                    xSolved = sol.x;
+                    steps.push({
+                        title: `Solve for ${varName}`,
+                        detail: `${varName} = ${formatCleanNumber(xSolved)}`
+                    });
+
+                    r1Val = rem1.evalWith(xSolved);
+                    r2Val = rem2.evalWith(xSolved);
+                    extVal = extAng.evalWith(xSolved);
+                    steps.push({
+                        title: 'Evaluate All Angle Measures',
+                        detail: `Remote ∠1 = ${formatCleanNumber(r1Val)}°,  Remote ∠2 = ${formatCleanNumber(r2Val)}°,  Exterior ∠ = ${formatCleanNumber(extVal)}°`
+                    });
+                } else if (unknowns.length === 1 && !hasVar) {
+                    steps.push({
+                        title: 'Exterior Angle Theorem',
+                        detail: `m∠Exterior = m∠Remote 1 + m∠Remote 2`
+                    });
+                    if (extAng.isUnknown) {
+                        r1Val = rem1.b;
+                        r2Val = rem2.b;
+                        extVal = r1Val + r2Val;
+                        steps.push({
+                            title: 'Add Remote Interior Angles',
+                            detail: `m∠Exterior = ${formatCleanNumber(r1Val)}° + ${formatCleanNumber(r2Val)}° = ${formatCleanNumber(extVal)}°`
+                        });
+                    } else if (rem1.isUnknown) {
+                        r2Val = rem2.b;
+                        extVal = extAng.b;
+                        r1Val = extVal - r2Val;
+                        steps.push({
+                            title: 'Subtract Known Remote Angle from Exterior Angle',
+                            detail: `m∠Remote 1 = ${formatCleanNumber(extVal)}° − ${formatCleanNumber(r2Val)}° = ${formatCleanNumber(r1Val)}°`
+                        });
+                    } else {
+                        r1Val = rem1.b;
+                        extVal = extAng.b;
+                        r2Val = extVal - r1Val;
+                        steps.push({
+                            title: 'Subtract Known Remote Angle from Exterior Angle',
+                            detail: `m∠Remote 2 = ${formatCleanNumber(extVal)}° − ${formatCleanNumber(r1Val)}° = ${formatCleanNumber(r2Val)}°`
+                        });
+                    }
+                } else if (unknowns.length === 0 && !hasVar) {
+                    r1Val = rem1.b;
+                    r2Val = rem2.b;
+                    extVal = extAng.b;
+                    if (Math.abs((r1Val + r2Val) - extVal) > 1e-3) {
+                        throw new Error(`Exterior angle (${extVal}°) must equal Remote 1 + Remote 2 (${r1Val + r2Val}°).`);
+                    }
+                    steps.push({
+                        title: 'Exterior Angle Theorem Verification',
+                        detail: `${formatCleanNumber(r1Val)}° + ${formatCleanNumber(r2Val)}° = ${formatCleanNumber(extVal)}° ✓`
+                    });
+                } else {
+                    throw new Error('Provide any two of {Remote ∠1, Remote ∠2, Exterior ∠}, or algebraic expressions in x.');
+                }
+
+                const adjInterior = 180 - extVal;
+                if (r1Val <= 0 || r2Val <= 0 || adjInterior <= 0) {
+                    throw new Error('Resulting triangle angles must be strictly between 0° and 180°.');
+                }
+
+                steps.push({
+                    title: 'Linear Pair Postulate (Adjacent Interior Angle)',
+                    detail: `m∠Adjacent = 180° − ${formatCleanNumber(extVal)}° = ${formatCleanNumber(adjInterior)}°`
+                });
+
+                const cls = classifyAnglesOnly([r1Val, r2Val, adjInterior]);
+                return {
+                    kind: 'exterior',
+                    r1: r1Val,
+                    r2: r2Val,
+                    ext: extVal,
+                    adjInterior,
+                    xSolved,
+                    varName,
+                    primaryAnswer: xSolved !== null
+                        ? `${varName} = ${formatCleanNumber(xSolved)}  |  Exterior ∠ = ${formatCleanNumber(extVal)}°`
+                        : `Exterior ∠ = ${formatCleanNumber(extVal)}°  |  Adjacent Interior = ${formatCleanNumber(adjInterior)}°`,
+                    secondaryAnswer: `Interior △ Angles: ${formatCleanNumber(r1Val)}°, ${formatCleanNumber(r2Val)}°, ${formatCleanNumber(adjInterior)}°`,
+                    angleClass: cls.angleClass,
+                    sideClass: cls.impliedSideClass,
+                    steps
+                };
+            }
+
+            if (topo === 'bowtie') {
+                // Two triangles sharing central vertical angle vertex: (lRem1, lRem2, lVert) and (rVert, rRem1, rRem2)
+                let l1 = vals.lRem1.isUnknown ? null : vals.lRem1.b;
+                let l2 = vals.lRem2.isUnknown ? null : vals.lRem2.b;
+                let lv = vals.lVert.isUnknown ? null : vals.lVert.b;
+                let rv = vals.rVert.isUnknown ? null : vals.rVert.b;
+                let r1 = vals.rRem1.isUnknown ? null : vals.rRem1.b;
+                let r2 = vals.rRem2.isUnknown ? null : vals.rRem2.b;
+
+                // Deduce left vertex angle if l1 & l2 known
+                if (lv === null && l1 !== null && l2 !== null) {
+                    lv = 180 - (l1 + l2);
+                    steps.push({
+                        title: 'Triangle Angle Sum Theorem (Left △)',
+                        detail: `m∠Vertex(Left) = 180° − (${formatCleanNumber(l1)}° + ${formatCleanNumber(l2)}°) = ${formatCleanNumber(lv)}°`
+                    });
+                }
+                // Deduce right vertex angle if r1 & r2 known
+                if (rv === null && r1 !== null && r2 !== null) {
+                    rv = 180 - (r1 + r2);
+                    steps.push({
+                        title: 'Triangle Angle Sum Theorem (Right △)',
+                        detail: `m∠Vertex(Right) = 180° − (${formatCleanNumber(r1)}° + ${formatCleanNumber(r2)}°) = ${formatCleanNumber(rv)}°`
+                    });
+                }
+                // Vertical Angles Theorem
+                if (lv !== null && rv === null) {
+                    rv = lv;
+                    steps.push({
+                        title: 'Vertical Angles Theorem',
+                        detail: `Vertical angles are congruent ⇒ m∠Vertex(Right) = m∠Vertex(Left) = ${formatCleanNumber(rv)}°`
+                    });
+                } else if (rv !== null && lv === null) {
+                    lv = rv;
+                    steps.push({
+                        title: 'Vertical Angles Theorem',
+                        detail: `Vertical angles are congruent ⇒ m∠Vertex(Left) = m∠Vertex(Right) = ${formatCleanNumber(lv)}°`
+                    });
+                }
+
+                // Solve remaining missing angle in Left △
+                if (lv !== null && l1 !== null && l2 === null) {
+                    l2 = 180 - (l1 + lv);
+                    steps.push({
+                        title: 'Triangle Angle Sum Theorem (Left △)',
+                        detail: `m∠Left Bottom = 180° − (${formatCleanNumber(l1)}° + ${formatCleanNumber(lv)}°) = ${formatCleanNumber(l2)}°`
+                    });
+                } else if (lv !== null && l2 !== null && l1 === null) {
+                    l1 = 180 - (l2 + lv);
+                    steps.push({
+                        title: 'Triangle Angle Sum Theorem (Left △)',
+                        detail: `m∠Left Top = 180° − (${formatCleanNumber(l2)}° + ${formatCleanNumber(lv)}°) = ${formatCleanNumber(l1)}°`
+                    });
+                }
+
+                // Solve remaining missing angle in Right △
+                if (rv !== null && r1 !== null && r2 === null) {
+                    r2 = 180 - (r1 + rv);
+                    steps.push({
+                        title: 'Triangle Angle Sum Theorem (Right △)',
+                        detail: `m∠Right Bottom = 180° − (${formatCleanNumber(r1)}° + ${formatCleanNumber(rv)}°) = ${formatCleanNumber(r2)}°`
+                    });
+                } else if (rv !== null && r2 !== null && r1 === null) {
+                    r1 = 180 - (r2 + rv);
+                    steps.push({
+                        title: 'Triangle Angle Sum Theorem (Right △)',
+                        detail: `m∠Right Top = 180° − (${formatCleanNumber(r2)}° + ${formatCleanNumber(rv)}°) = ${formatCleanNumber(r1)}°`
+                    });
+                }
+
+                if ([l1, l2, lv, rv, r1, r2].some(v => v === null || v <= 0)) {
+                    throw new Error('Provide 2 angles in one triangle and 1 remote angle in the opposite triangle to solve the bowtie.');
+                }
+
+                const cls = classifyAnglesOnly([r1, r2, rv]);
+                return {
+                    kind: 'bowtie',
+                    l1, l2, lv, rv, r1, r2,
+                    primaryAnswer: `Vertical ∠ = ${formatCleanNumber(lv)}°  |  Right △ Missing ∠ = ${formatCleanNumber(r2)}°`,
+                    secondaryAnswer: `Left △: (${formatCleanNumber(l1)}°, ${formatCleanNumber(l2)}°, ${formatCleanNumber(lv)}°)  |  Right △: (${formatCleanNumber(rv)}°, ${formatCleanNumber(r1)}°, ${formatCleanNumber(r2)}°)`,
+                    angleClass: cls.angleClass,
+                    sideClass: cls.impliedSideClass,
+                    steps
+                };
+            }
+
+            if (topo === 'split') {
+                // Split Triangle: Left sub-triangle (sLeftBase, sLeftTop, sMidLeft) & Right sub-triangle (sMidRight, sRightTop, sRightBase)
+                let lb = vals.sLeftBase.isUnknown ? null : vals.sLeftBase.b;
+                let lt = vals.sLeftTop.isUnknown ? null : vals.sLeftTop.b;
+                let ml = vals.sMidLeft.isUnknown ? null : vals.sMidLeft.b;
+                let mr = vals.sMidRight.isUnknown ? null : vals.sMidRight.b;
+                let rt = vals.sRightTop.isUnknown ? null : vals.sRightTop.b;
+                let rb = vals.sRightBase.isUnknown ? null : vals.sRightBase.b;
+
+                // Iterative deduction across Left △, Linear Pair at Base, Right △, and Whole △
+                for (let pass = 0; pass < 3; pass++) {
+                    if (ml === null && lb !== null && lt !== null) {
+                        ml = 180 - (lb + lt);
+                        steps.push({
+                            title: 'Triangle Angle Sum (Left Sub-Triangle)',
+                            detail: `m∠Inner-Left Base = 180° − (${formatCleanNumber(lb)}° + ${formatCleanNumber(lt)}°) = ${formatCleanNumber(ml)}°`
+                        });
+                    }
+                    if (mr === null && rb !== null && rt !== null) {
+                        mr = 180 - (rb + rt);
+                        steps.push({
+                            title: 'Triangle Angle Sum (Right Sub-Triangle)',
+                            detail: `m∠Inner-Right Base = 180° − (${formatCleanNumber(rb)}° + ${formatCleanNumber(rt)}°) = ${formatCleanNumber(mr)}°`
+                        });
+                    }
+                    if (ml !== null && mr === null) {
+                        mr = 180 - ml;
+                        steps.push({
+                            title: 'Linear Pair Postulate (Base Angles Supplementary)',
+                            detail: `m∠Inner-Right Base = 180° − ${formatCleanNumber(ml)}° = ${formatCleanNumber(mr)}°`
+                        });
+                    }
+                    if (mr !== null && ml === null) {
+                        ml = 180 - mr;
+                        steps.push({
+                            title: 'Linear Pair Postulate (Base Angles Supplementary)',
+                            detail: `m∠Inner-Left Base = 180° − ${formatCleanNumber(mr)}° = ${formatCleanNumber(ml)}°`
+                        });
+                    }
+                    if (lb === null && lt !== null && ml !== null) {
+                        lb = 180 - (lt + ml);
+                        steps.push({
+                            title: 'Triangle Angle Sum (Left Sub-Triangle)',
+                            detail: `m∠Left Base = 180° − (${formatCleanNumber(lt)}° + ${formatCleanNumber(ml)}°) = ${formatCleanNumber(lb)}°`
+                        });
+                    }
+                    if (lt === null && lb !== null && ml !== null) {
+                        lt = 180 - (lb + ml);
+                        steps.push({
+                            title: 'Triangle Angle Sum (Left Sub-Triangle)',
+                            detail: `m∠Top-Left = 180° − (${formatCleanNumber(lb)}° + ${formatCleanNumber(ml)}°) = ${formatCleanNumber(lt)}°`
+                        });
+                    }
+                    if (rb === null && rt !== null && mr !== null) {
+                        rb = 180 - (rt + mr);
+                        steps.push({
+                            title: 'Triangle Angle Sum (Right Sub-Triangle)',
+                            detail: `m∠Right Base = 180° − (${formatCleanNumber(rt)}° + ${formatCleanNumber(mr)}°) = ${formatCleanNumber(rb)}°`
+                        });
+                    }
+                    if (rt === null && rb !== null && mr !== null) {
+                        rt = 180 - (rb + mr);
+                        steps.push({
+                            title: 'Triangle Angle Sum (Right Sub-Triangle)',
+                            detail: `m∠Top-Right = 180° − (${formatCleanNumber(rb)}° + ${formatCleanNumber(mr)}°) = ${formatCleanNumber(rt)}°`
+                        });
+                    }
+                }
+
+                if ([lb, lt, ml, mr, rt, rb].some(v => v === null || v <= 0)) {
+                    throw new Error('Provide enough angles in the left & right sub-triangles so linear pair and 180° sum can complete both.');
+                }
+
+                const wholeTop = lt + rt;
+                steps.push({
+                    title: 'Angle Addition Postulate (Whole Vertex Angle)',
+                    detail: `m∠Top Total = ${formatCleanNumber(lt)}° + ${formatCleanNumber(rt)}° = ${formatCleanNumber(wholeTop)}°  (Outer △: ${formatCleanNumber(lb)}° + ${formatCleanNumber(wholeTop)}° + ${formatCleanNumber(rb)}° = 180°)`
+                });
+
+                const cls = classifyAnglesOnly([lb, wholeTop, rb]);
+                return {
+                    kind: 'split',
+                    lb, lt, ml, mr, rt, rb, wholeTop,
+                    primaryAnswer: `Inner Base = (${formatCleanNumber(ml)}°, ${formatCleanNumber(mr)}°)  |  Top-Right ∠ = ${formatCleanNumber(rt)}°`,
+                    secondaryAnswer: `Outer Triangle Angles: Left=${formatCleanNumber(lb)}°, Top=${formatCleanNumber(wholeTop)}°, Right=${formatCleanNumber(rb)}°`,
+                    angleClass: cls.angleClass,
+                    sideClass: cls.impliedSideClass,
+                    steps
+                };
+            }
+        }
+
+        function classifyAnglesOnly(angs) {
+            const [a, b, c] = angs;
+            let angleClass = 'Acute';
+            if (Math.abs(a - 60) < 0.05 && Math.abs(b - 60) < 0.05 && Math.abs(c - 60) < 0.05) {
+                angleClass = 'Equiangular';
+            } else if (Math.abs(a - 90) < 0.05 || Math.abs(b - 90) < 0.05 || Math.abs(c - 90) < 0.05) {
+                angleClass = 'Right';
+            } else if (a > 90.05 || b > 90.05 || c > 90.05) {
+                angleClass = 'Obtuse';
+            }
+
+            let impliedSideClass = 'Scalene';
+            if (Math.abs(a - b) < 0.05 && Math.abs(b - c) < 0.05) {
+                impliedSideClass = 'Equilateral';
+            } else if (Math.abs(a - b) < 0.05 || Math.abs(b - c) < 0.05 || Math.abs(a - c) < 0.05) {
+                impliedSideClass = 'Isosceles';
+            }
+            return { angleClass, impliedSideClass };
+        }
+
+        /* ==========================================================================
+           6. MODE 2 SOLVER: CLASSIFY TRIANGLES (BY ANGLES & BY SIDES)
+           ========================================================================== */
+        function solveModeClassify() {
+            const rawA = document.getElementById('clsAngA').value.trim();
+            const rawB = document.getElementById('clsAngB').value.trim();
+            const rawC = document.getElementById('clsAngC').value.trim();
+            const rawSA = document.getElementById('clsSideA').value.trim();
+            const rawSB = document.getElementById('clsSideB').value.trim();
+            const rawSC = document.getElementById('clsSideC').value.trim();
+            const unit = document.getElementById('clsUnitSelect').value;
+
+            const parseOpt = (s) => {
+                if (!s || s === '?') return null;
+                const v = parseFloat(s.replace(/°/g, ''));
+                if (!Number.isFinite(v) || v <= 0) throw new Error(`Invalid positive measure: "${s}"`);
+                return v;
+            };
+
+            let A = parseOpt(rawA);
+            let B = parseOpt(rawB);
+            let C = parseOpt(rawC);
+            let a = parseOpt(rawSA);
+            let b = parseOpt(rawSB);
+            let c = parseOpt(rawSC);
+
+            const steps = [];
+
+            // Case 1: All 3 sides are given -> validate Triangle Inequality & compute exact angles via Law of Cosines
+            if (a !== null && b !== null && c !== null) {
+                if (a + b <= c || a + c <= b || b + c <= a) {
+                    throw new Error(`Triangle Inequality Violation: ${a}, ${b}, and ${c} cannot form a closed triangle (sum of two sides must exceed the third).`);
+                }
+                steps.push({
+                    title: 'Triangle Inequality Theorem Check',
+                    detail: `${formatCleanNumber(a)} + ${formatCleanNumber(b)} > ${formatCleanNumber(c)} (Valid triangle ✓)`
+                });
+
+                const calcA = (Math.acos(Math.max(-1, Math.min(1, (b * b + c * c - a * a) / (2 * b * c)))) * 180) / Math.PI;
+                const calcB = (Math.acos(Math.max(-1, Math.min(1, (a * a + c * c - b * b) / (2 * a * c)))) * 180) / Math.PI;
+                const calcC = 180 - calcA - calcB;
+
+                A = A ?? calcA;
+                B = B ?? calcB;
+                C = C ?? calcC;
+
+                steps.push({
+                    title: 'Law of Cosines (Exact Interior Angles)',
+                    detail: `∠A ≈ ${formatCleanNumber(A)}°,  ∠B ≈ ${formatCleanNumber(B)}°,  ∠C ≈ ${formatCleanNumber(C)}°`
+                });
+            } else {
+                // Deduce missing angle from 2 known angles
+                const knownAngs = [A, B, C].filter(v => v !== null);
+                if (knownAngs.length === 2) {
+                    const missing = 180 - (knownAngs[0] + knownAngs[1]);
+                    if (missing <= 0) throw new Error('Two angles already sum to 180° or more.');
+                    if (A === null) A = missing;
+                    else if (B === null) B = missing;
+                    else if (C === null) C = missing;
+
+                    steps.push({
+                        title: 'Triangle Angle Sum Theorem',
+                        detail: `Missing angle = 180° − (${formatCleanNumber(knownAngs[0])}° + ${formatCleanNumber(knownAngs[1])}°) = ${formatCleanNumber(missing)}°`
+                    });
+                } else if (knownAngs.length === 3) {
+                    const sum = A + B + C;
+                    if (Math.abs(sum - 180) > 0.1) {
+                        throw new Error(`Angles sum to ${formatCleanNumber(sum)}°, which does not equal 180°.`);
+                    }
+                    steps.push({
+                        title: 'Triangle Angle Sum Verification',
+                        detail: `${formatCleanNumber(A)}° + ${formatCleanNumber(B)}° + ${formatCleanNumber(C)}° = 180° ✓`
+                    });
+                } else if (knownAngs.length === 1 && (a !== null || b !== null || c !== null)) {
+                    // Fill tasteful visual defaults around single given angle
+                    const rem = 180 - knownAngs[0];
+                    if (A !== null) { B = rem * 0.45; C = rem * 0.55; }
+                    else if (B !== null) { A = rem * 0.45; C = rem * 0.55; }
+                    else { A = rem * 0.45; B = rem * 0.55; }
+                } else if (knownAngs.length === 0 && [a, b, c].filter(v => v !== null).length === 0) {
+                    throw new Error('Enter at least 2 angles or 3 side lengths to classify the triangle.');
+                }
+
+                // Synthesize proportional side lengths from angles if sides weren't all provided
+                if (A !== null && B !== null && C !== null && (a === null || b === null || c === null)) {
+                    const baseScale = a || b || c || 10;
+                    const sinA = Math.sin((A * Math.PI) / 180);
+                    const sinB = Math.sin((B * Math.PI) / 180);
+                    const sinC = Math.sin((C * Math.PI) / 180);
+                    const refSin = a ? sinA : (b ? sinB : sinC);
+                    a = (baseScale * sinA) / refSin;
+                    b = (baseScale * sinB) / refSin;
+                    c = (baseScale * sinC) / refSin;
+                }
+            }
+
+            // Classify By Angles
+            const clsAng = classifyAnglesOnly([A, B, C]);
+            const angleClass = clsAng.angleClass;
+            let angleReason = '';
+            if (angleClass === 'Equiangular') angleReason = 'All 3 interior angles measure 60° (Equiangular Triangle).';
+            else if (angleClass === 'Right') angleReason = 'Contains one 90° right angle (Right Triangle).';
+            else if (angleClass === 'Obtuse') angleReason = `Contains one obtuse angle > 90° (${formatCleanNumber(Math.max(A, B, C))}°).`;
+            else angleReason = 'All 3 interior angles measure less than 90° (Acute Triangle).';
+
+            steps.push({
+                title: `Classify by Angles → ${angleClass} Triangle`,
+                detail: angleReason
+            });
+
+            // Classify By Sides
+            let sideClass = 'Scalene';
+            let sideReason = '';
+            const eqAB = Math.abs(a - b) < 0.05;
+            const eqBC = Math.abs(b - c) < 0.05;
+            const eqAC = Math.abs(a - c) < 0.05;
+
+            if (eqAB && eqBC && eqAC) {
+                sideClass = 'Equilateral';
+                sideReason = 'All 3 sides have equal length (Equilateral Triangle).';
+            } else if (eqAB || eqBC || eqAC) {
+                sideClass = 'Isosceles';
+                sideReason = 'Exactly 2 sides have equal length (Isosceles Triangle).';
+            } else {
+                sideClass = 'Scalene';
+                sideReason = 'All 3 sides have different lengths (Scalene Triangle).';
+            }
+
+            steps.push({
+                title: `Classify by Sides → ${sideClass} Triangle`,
+                detail: sideReason
+            });
+
+            const showSideValues = rawSA || rawSB || rawSC;
+            const sideSummary = showSideValues
+                ? `Sides: a=${formatCleanNumber(a)} ${unit}, b=${formatCleanNumber(b)} ${unit}, c=${formatCleanNumber(c)} ${unit}`
+                : `Angles: ∠A=${formatCleanNumber(A)}°, ∠B=${formatCleanNumber(B)}°, ∠C=${formatCleanNumber(C)}°`;
+
+            return {
+                kind: 'classify',
+                angles: { A, B, C },
+                sides: { a, b, c },
+                showSideValues,
+                unit,
+                angleClass,
+                sideClass,
+                primaryAnswer: `${angleClass} ${sideClass} Triangle`,
+                secondaryAnswer: sideSummary,
+                steps
+            };
+        }
+
+        /* ==========================================================================
+           7. MODE 3 SOLVER: SIDE ALGEBRA (EQUILATERAL & ISOSCELES TRIANGLES)
+           ========================================================================== */
+        function solveModeSideAlgebra() {
+            const vertsRaw = (document.getElementById('algVertsInput').value || 'JKL').toUpperCase().replace(/[^A-Z]/g, '');
+            const v1 = vertsRaw[0] || 'J';
+            const v2 = vertsRaw[1] || 'K';
+            const v3 = vertsRaw[2] || 'L';
+
+            const sideNames = [`${v1}${v2}`, `${v2}${v3}`, `${v1}${v3}`];
+            const e1 = parseLinearExpr(document.getElementById('algSide1').value);
+            const e2 = parseLinearExpr(document.getElementById('algSide2').value);
+            const e3 = parseLinearExpr(document.getElementById('algSide3').value);
+            const exprs = [e1, e2, e3];
+
+            if (exprs.some(e => e.isUnknown)) {
+                throw new Error('Enter algebraic expressions (or numbers) for all three triangle sides.');
+            }
+
+            const varExpr = exprs.find(e => e.varName);
+            const varName = varExpr ? varExpr.varName : 'x';
+            const steps = [];
+
+            let lhsIdx = 0, rhsIdx = 1;
+            if (state.algebraType === 'equilateral') {
+                steps.push({
+                    title: 'Definition of Equilateral Triangle',
+                    detail: `All 3 sides of △${v1}${v2}${v3} are congruent: ${sideNames[0]} = ${sideNames[1]} = ${sideNames[2]}`
+                });
+                // Pick two expressions that have distinct slopes so we can solve for x
+                if (Math.abs(e1.m - e2.m) > 1e-9) { lhsIdx = 0; rhsIdx = 1; }
+                else if (Math.abs(e2.m - e3.m) > 1e-9) { lhsIdx = 1; rhsIdx = 2; }
+                else { lhsIdx = 0; rhsIdx = 2; }
+            } else {
+                const pair = document.getElementById('isoLegsSelect').value.split('-').map(Number);
+                lhsIdx = pair[0];
+                rhsIdx = pair[1];
+                steps.push({
+                    title: 'Definition of Isosceles Triangle',
+                    detail: `The two congruent legs are equal: ${sideNames[lhsIdx]} = ${sideNames[rhsIdx]}`
+                });
+            }
+
+            const L = exprs[lhsIdx];
+            const R = exprs[rhsIdx];
+
+            steps.push({
+                title: 'Set Congruent Side Expressions Equal',
+                detail: `${L.raw} = ${R.raw}`
+            });
+
+            const sol = solveLinearEquality(L, R, varName);
+            const xVal = sol.x;
+
+            steps.push({
+                title: `Solve Linear Equation for ${varName}`,
+                detail: `${formatLinear(L.m - R.m, 0, varName)} = ${formatCleanNumber(R.b - L.b)}  ⇒  ${varName} = ${formatCleanNumber(xVal)}`
+            });
+
+            const s1 = e1.evalWith(xVal);
+            const s2 = e2.evalWith(xVal);
+            const s3 = e3.evalWith(xVal);
+
+            steps.push({
+                title: `Substitute ${varName} = ${formatCleanNumber(xVal)} into Each Side`,
+                detail: `${sideNames[0]} = ${formatCleanNumber(s1)},   ${sideNames[1]} = ${formatCleanNumber(s2)},   ${sideNames[2]} = ${formatCleanNumber(s3)}`
+            });
+
+            if (s1 <= 0 || s2 <= 0 || s3 <= 0) {
+                throw new Error(`Side lengths must be positive (got ${formatCleanNumber(s1)}, ${formatCleanNumber(s2)}, ${formatCleanNumber(s3)}).`);
+            }
+
+            if (state.algebraType === 'equilateral') {
+                if (Math.abs(s1 - s2) > 0.05 || Math.abs(s2 - s3) > 0.05) {
+                    throw new Error(`Inconsistent Equilateral expressions: substituting ${varName} = ${formatCleanNumber(xVal)} gives unequal sides (${formatCleanNumber(s1)}, ${formatCleanNumber(s2)}, ${formatCleanNumber(s3)}).`);
+                }
+                steps.push({
+                    title: 'Equilateral Consistency Verification',
+                    detail: `All 3 sides equal ${formatCleanNumber(s1)} ✓`
+                });
+            } else {
+                if (s1 + s2 <= s3 || s1 + s3 <= s2 || s2 + s3 <= s1) {
+                    throw new Error(`Triangle Inequality Violation: sides ${formatCleanNumber(s1)}, ${formatCleanNumber(s2)}, ${formatCleanNumber(s3)} cannot form a closed triangle.`);
+                }
+                steps.push({
+                    title: 'Triangle Inequality Verification',
+                    detail: `${formatCleanNumber(s1)} + ${formatCleanNumber(s2)} > ${formatCleanNumber(s3)} (Valid Isosceles △ ✓)`
+                });
+            }
+
+            const isEqui = Math.abs(s1 - s2) < 0.05 && Math.abs(s2 - s3) < 0.05;
+            const sideClass = isEqui ? 'Equilateral' : 'Isosceles';
+            const angleClass = isEqui ? 'Equiangular' : 'Acute / Isosceles';
+
+            return {
+                kind: 'side_algebra',
+                verts: [v1, v2, v3],
+                sideNames,
+                exprRaw: [e1.raw, e2.raw, e3.raw],
+                sides: [s1, s2, s3],
+                congruentIndices: isEqui ? [0, 1, 2] : [lhsIdx, rhsIdx],
+                xVal,
+                varName,
+                primaryAnswer: `${varName} = ${formatCleanNumber(xVal)}  |  ${sideNames[0]}=${formatCleanNumber(s1)}, ${sideNames[1]}=${formatCleanNumber(s2)}, ${sideNames[2]}=${formatCleanNumber(s3)}`,
+                secondaryAnswer: `△${v1}${v2}${v3} is ${sideClass} (${isEqui ? 'All sides = ' + formatCleanNumber(s1) : sideNames[lhsIdx] + ' = ' + sideNames[rhsIdx] + ' = ' + formatCleanNumber(lhsIdx === 0 ? s1 : s2)})`,
+                angleClass,
+                sideClass,
+                steps
+            };
+        }
+
+        /* ==========================================================================
+           8. PROCEDURAL RANDOM PROBLEM GENERATORS (100% FRESH EVERY CLICK)
+           ========================================================================== */
+        const LETTER_POOL = ['A','B','C','D','E','F','G','H','J','K','L','M','N','P','Q','R','S','T','U','V','W','X','Y','Z'];
+
+        function randInt(min, max) {
+            return Math.floor(Math.random() * (max - min + 1)) + min;
+        }
+
+        function pickLetters(count) {
+            const copy = [...LETTER_POOL];
+            for (let i = copy.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [copy[i], copy[j]] = [copy[j], copy[i]];
+            }
+            return copy.slice(0, count);
+        }
+
+        function generateRandomTriangleProblem(category) {
+            if (category === 'interior') {
+                setMode('angles');
+                setTopology('single');
+                const a = randInt(32, 78);
+                const b = randInt(35, 82);
+                document.getElementById('inp_angA').value = a;
+                document.getElementById('inp_angB').value = b;
+                document.getElementById('inp_angC').value = '?';
+            } else if (category === 'exterior') {
+                setMode('angles');
+                setTopology('exterior');
+                const r1 = randInt(35, 74);
+                const r2 = randInt(38, 76);
+                const askRemote = randInt(0, 1) === 1;
+                document.getElementById('inp_rem1').value = r1;
+                document.getElementById('inp_rem2').value = askRemote ? '?' : r2;
+                document.getElementById('inp_extAng').value = askRemote ? (r1 + r2) : '?';
+            } else if (category === 'algebra_ang') {
+                setMode('angles');
+                const useExterior = randInt(0, 1) === 1;
+                const xTarget = randInt(5, 16);
+                if (!useExterior) {
+                    setTopology('single');
+                    const aVal = randInt(38, 68);
+                    const bVal = randInt(42, 72);
+                    const cVal = 180 - aVal - bVal;
+                    const m1 = randInt(2, 6), b1 = aVal - m1 * xTarget;
+                    const m2 = randInt(2, 6), b2 = bVal - m2 * xTarget;
+                    const m3 = randInt(2, 5), b3 = cVal - m3 * xTarget;
+                    document.getElementById('inp_angA').value = formatLinear(m1, b1, 'x');
+                    document.getElementById('inp_angB').value = formatLinear(m2, b2, 'x');
+                    document.getElementById('inp_angC').value = formatLinear(m3, b3, 'x');
+                } else {
+                    setTopology('exterior');
+                    const r1Val = randInt(36, 65);
+                    const r2Val = randInt(40, 70);
+                    const extVal = r1Val + r2Val;
+                    const m1 = randInt(2, 5), b1 = r1Val - m1 * xTarget;
+                    const m2 = randInt(2, 5), b2 = r2Val - m2 * xTarget;
+                    const mE = m1 + m2 + randInt(2, 4), bE = extVal - mE * xTarget;
+                    document.getElementById('inp_rem1').value = formatLinear(m1, b1, 'x');
+                    document.getElementById('inp_rem2').value = formatLinear(m2, b2, 'x');
+                    document.getElementById('inp_extAng').value = formatLinear(mE, bE, 'x');
+                }
+            } else if (category === 'bowtie') {
+                setMode('angles');
+                setTopology('bowtie');
+                const l1 = randInt(38, 68);
+                const l2 = randInt(42, 74);
+                const lv = 180 - l1 - l2;
+                const r1 = randInt(36, 180 - lv - 30);
+                document.getElementById('inp_lRem1').value = l1;
+                document.getElementById('inp_lRem2').value = l2;
+                document.getElementById('inp_lVert').value = '?';
+                document.getElementById('inp_rVert').value = '?';
+                document.getElementById('inp_rRem1').value = r1;
+                document.getElementById('inp_rRem2').value = '?';
+            } else if (category === 'split') {
+                setMode('angles');
+                setTopology('split');
+                const lb = randInt(46, 72);
+                const lt = randInt(32, 58);
+                const ml = 180 - lb - lt;
+                const mr = 180 - ml;
+                const rb = randInt(35, 180 - mr - 24);
+                document.getElementById('inp_sLeftBase').value = lb;
+                document.getElementById('inp_sLeftTop').value = lt;
+                document.getElementById('inp_sMidLeft').value = '?';
+                document.getElementById('inp_sMidRight').value = '?';
+                document.getElementById('inp_sRightTop').value = '?';
+                document.getElementById('inp_sRightBase').value = rb;
+            } else if (category === 'classify') {
+                setMode('classify');
+                const kind = randInt(1, 4);
+                if (kind === 1) {
+                    // Right Scalene (Pythagorean triple)
+                    const triples = [[3,4,5],[5,12,13],[6,8,10],[8,15,17],[9,12,15]];
+                    const t = triples[randInt(0, triples.length - 1)];
+                    document.getElementById('clsAngA').value = '';
+                    document.getElementById('clsAngB').value = '';
+                    document.getElementById('clsAngC').value = '';
+                    document.getElementById('clsSideA').value = t[0];
+                    document.getElementById('clsSideB').value = t[1];
+                    document.getElementById('clsSideC').value = t[2];
+                } else if (kind === 2) {
+                    // Obtuse Isosceles
+                    const base = randInt(24, 38);
+                    const vertex = 180 - 2 * base;
+                    document.getElementById('clsAngA').value = base;
+                    document.getElementById('clsAngB').value = vertex;
+                    document.getElementById('clsAngC').value = '';
+                    document.getElementById('clsSideA').value = '';
+                    document.getElementById('clsSideB').value = '';
+                    document.getElementById('clsSideC').value = '';
+                } else if (kind === 3) {
+                    // Equiangular Equilateral
+                    const s = randInt(6, 18);
+                    document.getElementById('clsAngA').value = '';
+                    document.getElementById('clsAngB').value = '';
+                    document.getElementById('clsAngC').value = '';
+                    document.getElementById('clsSideA').value = s;
+                    document.getElementById('clsSideB').value = s;
+                    document.getElementById('clsSideC').value = s;
+                } else {
+                    // Acute Scalene
+                    const a = randInt(52, 68);
+                    const b = randInt(54, 72);
+                    document.getElementById('clsAngA').value = a;
+                    document.getElementById('clsAngB').value = b;
+                    document.getElementById('clsAngC').value = '';
+                    document.getElementById('clsSideA').value = '';
+                    document.getElementById('clsSideB').value = '';
+                    document.getElementById('clsSideC').value = '';
+                }
+            } else if (category === 'equilateral_x') {
+                setMode('side_algebra');
+                setAlgebraType('equilateral');
+                const letters = pickLetters(3).join('');
+                document.getElementById('algVertsInput').value = letters;
+                updateAlgebraSideLabels();
+
+                const xTarget = randInt(4, 14);
+                const sideLen = randInt(28, 75);
+                const m1 = randInt(3, 9), b1 = sideLen - m1 * xTarget;
+                const m2 = m1 + randInt(2, 6), b2 = sideLen - m2 * xTarget;
+                const m3 = Math.max(2, m1 - randInt(1, 3)), b3 = sideLen - m3 * xTarget;
+
+                document.getElementById('algSide1').value = formatLinear(m1, b1, 'x');
+                document.getElementById('algSide2').value = formatLinear(m2, b2, 'x');
+                document.getElementById('algSide3').value = formatLinear(m3, b3, 'x');
+            } else if (category === 'isosceles_x') {
+                setMode('side_algebra');
+                setAlgebraType('isosceles');
+                const letters = pickLetters(3).join('');
+                document.getElementById('algVertsInput').value = letters;
+                updateAlgebraSideLabels();
+
+                const legChoices = ['0-1', '1-2', '0-2'];
+                const chosenPair = legChoices[randInt(0, 2)];
+                document.getElementById('isoLegsSelect').value = chosenPair;
+
+                const xTarget = randInt(4, 15);
+                const legLen = randInt(24, 62);
+                const baseLen = randInt(Math.max(12, Math.floor(legLen * 0.6)), Math.floor(legLen * 1.5));
+
+                const m1 = randInt(3, 8), b1 = legLen - m1 * xTarget;
+                const m2 = m1 + randInt(2, 5), b2 = legLen - m2 * xTarget;
+                const mBase = randInt(2, 7), bBase = baseLen - mBase * xTarget;
+
+                const exprs = ['', '', ''];
+                const [iA, iB] = chosenPair.split('-').map(Number);
+                const iBase = [0, 1, 2].find(i => i !== iA && i !== iB);
+                exprs[iA] = formatLinear(m1, b1, 'x');
+                exprs[iB] = formatLinear(m2, b2, 'x');
+                exprs[iBase] = formatLinear(mBase, bBase, 'x');
+
+                document.getElementById('algSide1').value = exprs[0];
+                document.getElementById('algSide2').value = exprs[1];
+                document.getElementById('algSide3').value = exprs[2];
+            }
+
+            runSolver();
+        }
+
+        /* ==========================================================================
+           9. MASTER SOLVER & SIDEBAR OUTPUT RENDERER
+           ========================================================================== */
+        function runSolver() {
+            const badge = document.getElementById('verifyBadge');
+            const banner = document.getElementById('answerBanner');
+            const primEl = document.getElementById('primaryAnswerText');
+            const secEl = document.getElementById('secondaryAnswerText');
+            const angBadge = document.getElementById('angleClassBadge');
+            const sideBadge = document.getElementById('sideClassBadge');
+            const stepsBox = document.getElementById('stepsContainer');
+
+            try {
+                let res;
+                if (state.mode === 'angles') res = solveModeAngles();
+                else if (state.mode === 'classify') res = solveModeClassify();
+                else res = solveModeSideAlgebra();
+
+                state.solution = res;
+
+                badge.textContent = 'Verified ✓';
+                badge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-400/40';
+                banner.className = 'bg-gradient-to-r from-cyan-500/15 to-purple-500/15 border border-cyan-400/30 rounded-xl p-2.5 flex flex-col gap-1';
+
+                primEl.textContent = res.primaryAnswer;
+                primEl.className = 'font-mono text-xs sm:text-sm font-extrabold text-cyan-300 break-words';
+                secEl.textContent = res.secondaryAnswer;
+                angBadge.textContent = res.angleClass;
+                sideBadge.textContent = res.sideClass;
+
+                // Render numbered Step-by-Step Breakdown
+                stepsBox.innerHTML = '';
+                res.steps.forEach((st, idx) => {
+                    const card = document.createElement('div');
+                    card.className = 'step-card p-2.5 flex flex-col gap-1';
+                    card.innerHTML = `
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-[10.5px] font-extrabold uppercase tracking-wider text-purple-300">
+                                <span class="text-cyan-400 mr-1">${idx + 1}.</span>${st.title}
+                            </span>
+                        </div>
+                        <div class="font-mono text-[11.5px] text-slate-100 leading-snug break-words">${st.detail}</div>
+                    `;
+                    stepsBox.appendChild(card);
+                });
+
+                // Build clipboard text
+                const stepLines = res.steps.map((s, i) => `${i + 1}. [${s.title}] ${s.detail}`).join('\n');
+                state.copyText = `Geometry.Solver — Triangle Angle Sum & Classification Engine\nAnswer: ${res.primaryAnswer}\nClassification: ${res.angleClass} ${res.sideClass}\n\nStep-by-Step Work:\n${stepLines}`;
+
+                drawTriangleCanvas();
+            } catch (err) {
+                state.solution = null;
+                badge.textContent = 'Check Input';
+                badge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-rose-500/20 text-rose-300 border border-rose-400/40';
+                banner.className = 'bg-rose-500/10 border border-rose-400/30 rounded-xl p-2.5 flex flex-col gap-1';
+                primEl.textContent = err.message;
+                primEl.className = 'font-mono text-xs font-bold text-rose-300 break-words';
+                secEl.textContent = 'Adjust values above or click a Random Problem Generator button.';
+                angBadge.textContent = '—';
+                sideBadge.textContent = '—';
+                stepsBox.innerHTML = '';
+                drawTriangleCanvas();
+            }
+        }
+
+        /* ==========================================================================
+           10. INTERACTIVE PROPORTIONAL HTML5 CANVAS RENDERER
+           ========================================================================== */
+        const canvas = document.getElementById('triangleCanvas');
+        const canvasContainer = document.getElementById('canvasContainer');
+        const ctx = canvas.getContext('2d');
+        const tooltip = document.getElementById('tooltip');
+
+        function resizeCanvas() {
+            const w = canvasContainer.clientWidth;
+            const h = canvasContainer.clientHeight;
+            if (canvas.width !== w || canvas.height !== h) {
+                canvas.width = w;
+                canvas.height = h;
+                drawTriangleCanvas();
+            }
+        }
+        new ResizeObserver(() => resizeCanvas()).observe(canvasContainer);
+
+        function drawBlueprintGrid() {
+            const step = 36 * state.scale;
+            if (step < 10) return;
+            const ox = ((canvas.width / 2 + state.camX) % step + step) % step;
+            const oy = ((canvas.height / 2 + state.camY) % step + step) % step;
+
+            ctx.save();
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.045)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            for (let x = ox; x < canvas.width; x += step) {
+                ctx.moveTo(x, 0);
+                ctx.lineTo(x, canvas.height);
+            }
+            for (let y = oy; y < canvas.height; y += step) {
+                ctx.moveTo(0, y);
+                ctx.lineTo(canvas.width, y);
+            }
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        function drawSegment(x1, y1, x2, y2, color = '#a329ff', width = 3, dashed = false) {
+            ctx.save();
+            ctx.beginPath();
+            if (dashed) ctx.setLineDash([6, 5]);
+            ctx.strokeStyle = color;
+            ctx.lineWidth = width;
+            ctx.shadowColor = color;
+            ctx.shadowBlur = 10;
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(x2, y2);
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        function drawRay(x1, y1, x2, y2, color = '#5edcff') {
+            drawSegment(x1, y1, x2, y2, color, 2.8, false);
+            const ang = Math.atan2(y2 - y1, x2 - x1);
+            const len = 11;
+            ctx.save();
+            ctx.beginPath();
+            ctx.fillStyle = color;
+            ctx.moveTo(x2, y2);
+            ctx.lineTo(x2 - len * Math.cos(ang - 0.35), y2 - len * Math.sin(ang - 0.35));
+            ctx.lineTo(x2 - len * Math.cos(ang + 0.35), y2 - len * Math.sin(ang + 0.35));
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
+        }
+
+        function drawVertex(x, y, label, dx = 0, dy = -16, color = '#5edcff', infoText = '') {
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(x, y, 5.5, 0, Math.PI * 2);
+            ctx.fillStyle = '#050816';
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 2.5;
+            ctx.shadowColor = color;
+            ctx.shadowBlur = 10;
+            ctx.fill();
+            ctx.stroke();
+            ctx.shadowBlur = 0;
+
+            if (label) {
+                ctx.font = 'bold 14px "JetBrains Mono", monospace';
+                ctx.fillStyle = '#ffffff';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(label, x + dx, y + dy);
+            }
+            ctx.restore();
+
+            if (infoText) {
+                state.hoverTargets.push({
+                    sx: canvas.width / 2 + state.camX + x * state.scale,
+                    sy: canvas.height / 2 + state.camY + y * state.scale,
+                    r: 18 * state.scale,
+                    text: infoText
+                });
+            }
+        }
+
+        function drawRightSquare(vx, vy, p1x, p1y, p2x, p2y, size = 18) {
+            const u1x = p1x - vx, u1y = p1y - vy;
+            const d1 = Math.hypot(u1x, u1y) || 1;
+            const u2x = p2x - vx, u2y = p2y - vy;
+            const d2 = Math.hypot(u2x, u2y) || 1;
+
+            const ax = (u1x / d1) * size, ay = (u1y / d1) * size;
+            const bx = (u2x / d2) * size, by = (u2y / d2) * size;
+
+            ctx.save();
+            ctx.beginPath();
+            ctx.strokeStyle = '#34d399';
+            ctx.lineWidth = 2;
+            ctx.moveTo(vx + ax, vy + ay);
+            ctx.lineTo(vx + ax + bx, vy + ay + by);
+            ctx.lineTo(vx + bx, vy + by);
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        function drawInteriorAngleArc(vx, vy, p1x, p1y, p2x, p2y, degVal, labelText, color = '#5edcff') {
+            if (Math.abs(degVal - 90) < 0.08) {
+                drawRightSquare(vx, vy, p1x, p1y, p2x, p2y, 18);
+                const bisX = ((p1x - vx) / Math.hypot(p1x - vx, p1y - vy)) + ((p2x - vx) / Math.hypot(p2x - vx, p2y - vy));
+                const bisY = ((p1y - vy) / Math.hypot(p1x - vx, p1y - vy)) + ((p2y - vy) / Math.hypot(p2x - vx, p2y - vy));
+                const bLen = Math.hypot(bisX, bisY) || 1;
+                ctx.save();
+                ctx.font = 'bold 11.5px "JetBrains Mono", monospace';
+                ctx.fillStyle = '#34d399';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(labelText, vx + (bisX / bLen) * 38, vy + (bisY / bLen) * 38);
+                ctx.restore();
+                return;
+            }
+
+            let a1 = Math.atan2(p1y - vy, p1x - vx);
+            let a2 = Math.atan2(p2y - vy, p2x - vx);
+            let diff = a2 - a1;
+            while (diff <= -Math.PI) diff += Math.PI * 2;
+            while (diff > Math.PI) diff -= Math.PI * 2;
+
+            const anticlockwise = diff < 0;
+            const midAng = a1 + diff / 2;
+            const rad = 34;
+
+            ctx.save();
+            ctx.beginPath();
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 2.2;
+            ctx.arc(vx, vy, rad, a1, a2, anticlockwise);
+            ctx.stroke();
+
+            if (labelText) {
+                ctx.font = 'bold 11.5px "JetBrains Mono", monospace';
+                ctx.fillStyle = color;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(labelText, vx + Math.cos(midAng) * (rad + 22), vy + Math.sin(midAng) * (rad + 22));
+            }
+            ctx.restore();
+        }
+
+        function drawTickMark(x1, y1, x2, y2, count = 1, color = '#34d399') {
+            const mx = (x1 + x2) / 2;
+            const my = (y1 + y2) / 2;
+            const ang = Math.atan2(y2 - y1, x2 - x1);
+            const perp = ang + Math.PI / 2;
+            const tickHalf = 8;
+
+            ctx.save();
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 2.4;
+            for (let i = 0; i < count; i++) {
+                const offset = (i - (count - 1) / 2) * 6;
+                const cx = mx + Math.cos(ang) * offset;
+                const cy = my + Math.sin(ang) * offset;
+                ctx.beginPath();
+                ctx.moveTo(cx - Math.cos(perp) * tickHalf, cy - Math.sin(perp) * tickHalf);
+                ctx.lineTo(cx + Math.cos(perp) * tickHalf, cy + Math.sin(perp) * tickHalf);
+                ctx.stroke();
+            }
+            ctx.restore();
+        }
+
+        // Computes proportional screen coordinates for triangle ABC given angles A, B, C
+        function computeTriangleCoords(A, B, C, baseWidth = 340, centerY = 85) {
+            const radA = (A * Math.PI) / 180;
+            const radC = (C * Math.PI) / 180;
+            const ax = -baseWidth / 2, ay = centerY;
+            const cx = baseWidth / 2, cy = centerY;
+
+            // Law of Sines: AB / sin(C) = AC / sin(B)
+            const radB = (B * Math.PI) / 180;
+            let sideAB = (baseWidth * Math.sin(radC)) / Math.max(0.15, Math.sin(radB));
+            // Clamp height so extreme obtuse/acute triangles fit cleanly in viewport
+            let bx = ax + sideAB * Math.cos(radA);
+            let by = ay - sideAB * Math.sin(radA);
+            const maxH = 230;
+            if (ay - by > maxH) {
+                const scaleH = maxH / (ay - by);
+                bx = ax + (bx - ax) * scaleH;
+                by = ay - maxH;
+            }
+            return { ax, ay, bx, by, cx, cy };
+        }
+
+        function drawTriangleCanvas() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            drawBlueprintGrid();
+            state.hoverTargets = [];
+
+            const sol = state.solution;
+            ctx.save();
+            ctx.translate(canvas.width / 2 + state.camX, canvas.height / 2 + state.camY);
+            ctx.scale(state.scale, state.scale);
+
+            if (!sol) {
+                ctx.font = '600 14px "Inter", sans-serif';
+                ctx.fillStyle = 'rgba(148, 163, 184, 0.8)';
+                ctx.textAlign = 'center';
+                ctx.fillText('Enter valid triangle values or click a Random Problem Generator button.', 0, 0);
+                ctx.restore();
+                return;
+            }
+
+            if (sol.kind === 'single') {
+                const { A, B, C } = sol.angles;
+                const { ax, ay, bx, by, cx, cy } = computeTriangleCoords(A, B, C);
+
+                drawSegment(ax, ay, bx, by, '#a329ff', 3);
+                drawSegment(bx, by, cx, cy, '#a329ff', 3);
+                drawSegment(ax, ay, cx, cy, '#a329ff', 3);
+
+                if (Math.abs(A - B) < 0.05 && Math.abs(B - C) < 0.05) {
+                    drawTickMark(ax, ay, bx, by, 1);
+                    drawTickMark(bx, by, cx, cy, 1);
+                    drawTickMark(ax, ay, cx, cy, 1);
+                } else if (Math.abs(A - C) < 0.05) {
+                    drawTickMark(ax, ay, bx, by, 1);
+                    drawTickMark(bx, by, cx, cy, 1);
+                }
+
+                drawInteriorAngleArc(ax, ay, cx, cy, bx, by, A, `${formatCleanNumber(A)}°`, '#5edcff');
+                drawInteriorAngleArc(bx, by, ax, ay, cx, cy, B, `${formatCleanNumber(B)}°`, '#5edcff');
+                drawInteriorAngleArc(cx, cy, bx, by, ax, ay, C, `${formatCleanNumber(C)}°`, '#34d399');
+
+                drawVertex(ax, ay, 'A', -18, 12, '#a329ff', `Vertex A: m∠A = ${formatCleanNumber(A)}°`);
+                drawVertex(bx, by, 'B', 0, -18, '#5edcff', `Vertex B: m∠B = ${formatCleanNumber(B)}°`);
+                drawVertex(cx, cy, 'C', 18, 12, '#34d399', `Vertex C: m∠C = ${formatCleanNumber(C)}°`);
+            } else if (sol.kind === 'exterior') {
+                const { r1, r2, ext, adjInterior } = sol;
+                const { ax, ay, bx, by, cx, cy } = computeTriangleCoords(r2, r1, adjInterior, 290, 80);
+
+                drawSegment(ax, ay, bx, by, '#a329ff', 3);
+                drawSegment(bx, by, cx, cy, '#a329ff', 3);
+                drawSegment(ax, ay, cx, cy, '#a329ff', 3);
+                // Extended base ray for Exterior Angle
+                const extRayX = cx + 145;
+                drawRay(cx, cy, extRayX, cy, '#5edcff');
+
+                drawInteriorAngleArc(ax, ay, cx, cy, bx, by, r2, `${formatCleanNumber(r2)}°`, '#a329ff');
+                drawInteriorAngleArc(bx, by, ax, ay, cx, cy, r1, `${formatCleanNumber(r1)}°`, '#a329ff');
+                drawInteriorAngleArc(cx, cy, bx, by, ax, ay, adjInterior, `${formatCleanNumber(adjInterior)}°`, '#94a3b8');
+                drawInteriorAngleArc(cx, cy, extRayX, cy, bx, by, ext, `Ext: ${formatCleanNumber(ext)}°`, '#5edcff');
+
+                drawVertex(ax, ay, 'A', -16, 14, '#a329ff', `Remote Interior ∠A = ${formatCleanNumber(r2)}°`);
+                drawVertex(bx, by, 'B', 0, -18, '#a329ff', `Remote Interior ∠B = ${formatCleanNumber(r1)}°`);
+                drawVertex(cx, cy, 'C', 0, 18, '#5edcff', `Exterior ∠ = ${formatCleanNumber(ext)}° | Adjacent = ${formatCleanNumber(adjInterior)}°`);
+            } else if (sol.kind === 'bowtie') {
+                const { l1, l2, lv, rv, r1, r2 } = sol;
+                const vx = 0, vy = 0;
+                const lTop = { x: -210, y: -115 }, lBot = { x: -210, y: 115 };
+                const rTop = { x: 210, y: -115 }, rBot = { x: 210, y: 115 };
+
+                drawSegment(lTop.x, lTop.y, lBot.x, lBot.y, '#a329ff', 3);
+                drawSegment(lTop.x, lTop.y, rBot.x, rBot.y, '#5edcff', 3);
+                drawSegment(lBot.x, lBot.y, rTop.x, rTop.y, '#5edcff', 3);
+                drawSegment(rTop.x, rTop.y, rBot.x, rBot.y, '#34d399', 3);
+
+                drawInteriorAngleArc(lTop.x, lTop.y, lBot.x, lBot.y, vx, vy, l1, `${formatCleanNumber(l1)}°`, '#a329ff');
+                drawInteriorAngleArc(lBot.x, lBot.y, vx, vy, lTop.x, lTop.y, l2, `${formatCleanNumber(l2)}°`, '#a329ff');
+                drawInteriorAngleArc(vx, vy, lTop.x, lTop.y, lBot.x, lBot.y, lv, `${formatCleanNumber(lv)}°`, '#5edcff');
+
+                drawInteriorAngleArc(vx, vy, rBot.x, rBot.y, rTop.x, rTop.y, rv, `${formatCleanNumber(rv)}°`, '#5edcff');
+                drawInteriorAngleArc(rTop.x, rTop.y, vx, vy, rBot.x, rBot.y, r1, `${formatCleanNumber(r1)}°`, '#34d399');
+                drawInteriorAngleArc(rBot.x, rBot.y, rTop.x, rTop.y, vx, vy, r2, `${formatCleanNumber(r2)}°`, '#34d399');
+
+                drawVertex(vx, vy, 'V', 0, -22, '#5edcff', `Vertical Angles: ${formatCleanNumber(lv)}° ≅ ${formatCleanNumber(rv)}°`);
+                drawVertex(lTop.x, lTop.y, 'A', -16, -10, '#a329ff', `Left Top: ${formatCleanNumber(l1)}°`);
+                drawVertex(lBot.x, lBot.y, 'B', -16, 14, '#a329ff', `Left Bottom: ${formatCleanNumber(l2)}°`);
+                drawVertex(rTop.x, rTop.y, 'C', 16, -10, '#34d399', `Right Top: ${formatCleanNumber(r1)}°`);
+                drawVertex(rBot.x, rBot.y, 'D', 16, 14, '#34d399', `Right Bottom: ${formatCleanNumber(r2)}°`);
+            } else if (sol.kind === 'split') {
+                const { lb, lt, ml, mr, rt, rb } = sol;
+                const ax = -220, ay = 95;
+                const cx = 220, cy = 95;
+                const bx = -10, by = -115;
+                // Base split point D positioned using angle ratio
+                const dx = ax + (cx - ax) * (lt / (lt + rt));
+                const dy = ay;
+
+                drawSegment(ax, ay, bx, by, '#a329ff', 3);
+                drawSegment(bx, by, cx, cy, '#a329ff', 3);
+                drawSegment(ax, ay, cx, cy, '#a329ff', 3);
+                drawSegment(bx, by, dx, dy, '#5edcff', 2.8, true);
+
+                drawInteriorAngleArc(ax, ay, dx, dy, bx, by, lb, `${formatCleanNumber(lb)}°`, '#a329ff');
+                drawInteriorAngleArc(bx, by, ax, ay, dx, dy, lt, `${formatCleanNumber(lt)}°`, '#5edcff');
+                drawInteriorAngleArc(dx, dy, bx, by, ax, ay, ml, `${formatCleanNumber(ml)}°`, '#34d399');
+                drawInteriorAngleArc(dx, dy, cx, cy, bx, by, mr, `${formatCleanNumber(mr)}°`, '#34d399');
+                drawInteriorAngleArc(bx, by, dx, dy, cx, cy, rt, `${formatCleanNumber(rt)}°`, '#5edcff');
+                drawInteriorAngleArc(cx, cy, bx, by, dx, dy, rb, `${formatCleanNumber(rb)}°`, '#a329ff');
+
+                drawVertex(ax, ay, 'A', -16, 14, '#a329ff', `Left Base ∠A = ${formatCleanNumber(lb)}°`);
+                drawVertex(bx, by, 'B', 0, -18, '#5edcff', `Top Vertex ∠B = ${formatCleanNumber(lt)}° + ${formatCleanNumber(rt)}° = ${formatCleanNumber(lt + rt)}°`);
+                drawVertex(cx, cy, 'C', 16, 14, '#a329ff', `Right Base ∠C = ${formatCleanNumber(rb)}°`);
+                drawVertex(dx, dy, 'D', 0, 18, '#34d399', `Linear Pair at D: ${formatCleanNumber(ml)}° + ${formatCleanNumber(mr)}° = 180°`);
+            } else if (sol.kind === 'classify') {
+                const { A, B, C } = sol.angles;
+                const { a, b, c } = sol.sides;
+                const { ax, ay, bx, by, cx, cy } = computeTriangleCoords(A, B, C, 330, 85);
+
+                drawSegment(ax, ay, bx, by, '#a329ff', 3.2);
+                drawSegment(bx, by, cx, cy, '#a329ff', 3.2);
+                drawSegment(ax, ay, cx, cy, '#a329ff', 3.2);
+
+                // Congruence ticks for equal sides
+                const eqAB = Math.abs(c - a) < 0.05; // side c = AB, side a = BC
+                const eqBC = Math.abs(a - b) < 0.05; // side a = BC, side b = AC
+                const eqAC = Math.abs(b - c) < 0.05; // side b = AC, side c = AB
+                if (eqAB && eqBC && eqAC) {
+                    drawTickMark(ax, ay, bx, by, 1);
+                    drawTickMark(bx, by, cx, cy, 1);
+                    drawTickMark(ax, ay, cx, cy, 1);
+                } else if (eqAC) {
+                    drawTickMark(ax, ay, bx, by, 1);
+                    drawTickMark(ax, ay, cx, cy, 1);
+                } else if (eqAB) {
+                    drawTickMark(ax, ay, bx, by, 1);
+                    drawTickMark(bx, by, cx, cy, 1);
+                } else if (eqBC) {
+                    drawTickMark(bx, by, cx, cy, 1);
+                    drawTickMark(ax, ay, cx, cy, 1);
+                }
+
+                drawInteriorAngleArc(ax, ay, cx, cy, bx, by, A, `${formatCleanNumber(A)}°`, '#5edcff');
+                drawInteriorAngleArc(bx, by, ax, ay, cx, cy, B, `${formatCleanNumber(B)}°`, '#5edcff');
+                drawInteriorAngleArc(cx, cy, bx, by, ax, ay, C, `${formatCleanNumber(C)}°`, '#5edcff');
+
+                if (sol.showSideValues) {
+                    ctx.save();
+                    ctx.font = 'bold 12px "JetBrains Mono", monospace';
+                    ctx.fillStyle = '#e2e8f0';
+                    ctx.textAlign = 'center';
+                    ctx.fillText(`c = ${formatCleanNumber(c)} ${sol.unit}`, (ax + bx) / 2 - 34, (ay + by) / 2 - 6);
+                    ctx.fillText(`a = ${formatCleanNumber(a)} ${sol.unit}`, (bx + cx) / 2 + 34, (by + cy) / 2 - 6);
+                    ctx.fillText(`b = ${formatCleanNumber(b)} ${sol.unit}`, (ax + cx) / 2, ay + 24);
+                    ctx.restore();
+                }
+
+                drawVertex(ax, ay, 'A', -18, 12, '#a329ff', `∠A = ${formatCleanNumber(A)}°`);
+                drawVertex(bx, by, 'B', 0, -18, '#5edcff', `∠B = ${formatCleanNumber(B)}°`);
+                drawVertex(cx, cy, 'C', 18, 12, '#34d399', `∠C = ${formatCleanNumber(C)}°`);
+            } else if (sol.kind === 'side_algebra') {
+                const [v1, v2, v3] = sol.verts;
+                const [s1, s2, s3] = sol.sides;
+                const [n1, n2, n3] = sol.sideNames;
+                const [ex1, ex2, ex3] = sol.exprRaw;
+
+                // Vertex layout: v2 at Top, v1 at Bottom-Left, v3 at Bottom-Right
+                // Side 1 = v1v2 (left leg), Side 2 = v2v3 (right leg), Side 3 = v1v3 (base)
+                const ax = -170, ay = 90;
+                const cx = 170, cy = 90;
+                const bx = 0, by = -115;
+
+                drawSegment(ax, ay, bx, by, '#a329ff', 3.2);
+                drawSegment(bx, by, cx, cy, '#a329ff', 3.2);
+                drawSegment(ax, ay, cx, cy, '#5edcff', 3.2);
+
+                if (sol.congruentIndices.includes(0)) drawTickMark(ax, ay, bx, by, 1);
+                if (sol.congruentIndices.includes(1)) drawTickMark(bx, by, cx, cy, 1);
+                if (sol.congruentIndices.includes(2)) drawTickMark(ax, ay, cx, cy, 1);
+
+                ctx.save();
+                ctx.font = 'bold 11.5px "JetBrains Mono", monospace';
+                ctx.textAlign = 'center';
+
+                // Left leg (Side 1: v1v2)
+                ctx.fillStyle = '#c084fc';
+                ctx.fillText(`${n1}: ${ex1}`, (ax + bx) / 2 - 58, (ay + by) / 2 - 8);
+                ctx.fillStyle = '#34d399';
+                ctx.fillText(`= ${formatCleanNumber(s1)}`, (ax + bx) / 2 - 58, (ay + by) / 2 + 9);
+
+                // Right leg (Side 2: v2v3)
+                ctx.fillStyle = '#c084fc';
+                ctx.fillText(`${n2}: ${ex2}`, (bx + cx) / 2 + 58, (by + cy) / 2 - 8);
+                ctx.fillStyle = '#34d399';
+                ctx.fillText(`= ${formatCleanNumber(s2)}`, (bx + cx) / 2 + 58, (by + cy) / 2 + 9);
+
+                // Base (Side 3: v1v3)
+                ctx.fillStyle = '#5edcff';
+                ctx.fillText(`${n3}: ${ex3} = ${formatCleanNumber(s3)}`, (ax + cx) / 2, ay + 26);
+                ctx.restore();
+
+                drawVertex(ax, ay, v1, -18, 12, '#a329ff', `Vertex ${v1}`);
+                drawVertex(bx, by, v2, 0, -18, '#5edcff', `Vertex ${v2} | ${sol.varName} = ${formatCleanNumber(sol.xVal)}`);
+                drawVertex(cx, cy, v3, 18, 12, '#34d399', `Vertex ${v3}`);
+            }
+
+            ctx.restore();
+        }
+
+        /* ==========================================================================
+           11. CANVAS PAN, ZOOM & HOVER TOOLTIP INTERACTION
+           ========================================================================== */
+        canvas.addEventListener('mousedown', (e) => {
+            state.isDragging = true;
+            state.dragStart = { x: e.clientX - state.camX, y: e.clientY - state.camY };
+            canvas.style.cursor = 'grabbing';
+        });
+
+        canvas.addEventListener('mousemove', (e) => {
+            if (state.isDragging) {
+                state.camX = e.clientX - state.dragStart.x;
+                state.camY = e.clientY - state.dragStart.y;
+                tooltip.style.opacity = 0;
+                drawTriangleCanvas();
+                return;
+            }
+
+            const rect = canvas.getBoundingClientRect();
+            const mx = e.clientX - rect.left;
+            const my = e.clientY - rect.top;
+
+            const hit = state.hoverTargets.find(t => Math.hypot(mx - t.sx, my - t.sy) <= t.r);
+            if (hit) {
+                tooltip.style.left = (e.clientX + 14) + 'px';
+                tooltip.style.top = (e.clientY + 14) + 'px';
+                tooltip.textContent = hit.text;
+                tooltip.style.opacity = 1;
+                canvas.style.cursor = 'pointer';
+            } else {
+                tooltip.style.opacity = 0;
+                canvas.style.cursor = 'grab';
+            }
+        });
+
+        canvas.addEventListener('mouseup', () => {
+            state.isDragging = false;
+            canvas.style.cursor = 'grab';
+        });
+
+        canvas.addEventListener('mouseleave', () => {
+            state.isDragging = false;
+            tooltip.style.opacity = 0;
+        });
+
+        canvas.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            const factor = e.deltaY > 0 ? 0.9 : 1.12;
+            state.scale = Math.max(0.45, Math.min(2.4, state.scale * factor));
+            drawTriangleCanvas();
+        }, { passive: false });
+
+        /* ==========================================================================
+           12. UI MODE SWITCHING & EVENT WIRING
+           ========================================================================== */
+        function setMode(mode) {
+            state.mode = mode;
+            const pills = {
+                angles: 'modeAnglesBtn',
+                classify: 'modeClassifyBtn',
+                side_algebra: 'modeSideAlgBtn'
+            };
+            Object.entries(pills).forEach(([k, id]) => {
+                const el = document.getElementById(id);
+                if (k === mode) {
+                    el.className = 'mode-pill px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all bg-cyan-500/30 border border-cyan-400 text-white';
+                } else {
+                    el.className = 'mode-pill px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all text-slate-300 hover:text-white border border-transparent';
+                }
+            });
+
+            document.getElementById('panelAngles').classList.toggle('hidden', mode !== 'angles');
+            document.getElementById('panelAngles').classList.toggle('flex', mode === 'angles');
+            document.getElementById('panelClassify').classList.toggle('hidden', mode !== 'classify');
+            document.getElementById('panelClassify').classList.toggle('flex', mode === 'classify');
+            document.getElementById('panelSideAlg').classList.toggle('hidden', mode !== 'side_algebra');
+            document.getElementById('panelSideAlg').classList.toggle('flex', mode === 'side_algebra');
+
+            const titles = {
+                angles: '<i class="fa-solid fa-sliders mr-1"></i> Angle Sum & Exterior ∠s',
+                classify: '<i class="fa-solid fa-shapes mr-1"></i> Classify Triangles',
+                side_algebra: '<i class="fa-solid fa-ruler-combined mr-1"></i> Side Algebra (x)'
+            };
+            document.getElementById('inputCardTitle').innerHTML = titles[mode];
+        }
+
+        function setTopology(topo) {
+            state.topology = topo;
+            document.getElementById('topologySelect').value = topo;
+            const cfg = TOPOLOGIES[topo];
+            document.getElementById('topologyHint').textContent = cfg.hint;
+
+            const grid = document.getElementById('topologyInputsGrid');
+            grid.innerHTML = '';
+            cfg.fields.forEach(f => {
+                const wrap = document.createElement('div');
+                wrap.innerHTML = `
+                    <label for="inp_${f.id}" class="text-[10px] font-mono text-cyan-300 block mb-0.5 truncate">${f.label}</label>
+                    <input type="text" id="inp_${f.id}" value="${f.placeholder}" placeholder="${f.placeholder}" class="w-full ui-input rounded-xl px-2.5 py-1.5 text-xs font-mono text-white">
+                `;
+                wrap.querySelector('input').addEventListener('input', runSolver);
+                grid.appendChild(wrap);
+            });
+        }
+
+        function setAlgebraType(type) {
+            state.algebraType = type;
+            const eqBtn = document.getElementById('algEquiBtn');
+            const isoBtn = document.getElementById('algIsoBtn');
+            const isoWrap = document.getElementById('isoLegsSelectWrap');
+
+            if (type === 'equilateral') {
+                eqBtn.className = 'py-1.5 px-2 rounded-lg text-[11px] font-bold bg-cyan-500/30 border border-cyan-400 text-white transition-all';
+                isoBtn.className = 'py-1.5 px-2 rounded-lg text-[11px] font-bold text-slate-300 hover:text-white border border-transparent transition-all';
+                isoWrap.classList.add('hidden');
+            } else {
+                isoBtn.className = 'py-1.5 px-2 rounded-lg text-[11px] font-bold bg-cyan-500/30 border border-cyan-400 text-white transition-all';
+                eqBtn.className = 'py-1.5 px-2 rounded-lg text-[11px] font-bold text-slate-300 hover:text-white border border-transparent transition-all';
+                isoWrap.classList.remove('hidden');
+            }
+        }
+
+        function updateAlgebraSideLabels() {
+            const raw = (document.getElementById('algVertsInput').value || 'JKL').toUpperCase().replace(/[^A-Z]/g, '');
+            const v1 = raw[0] || 'J';
+            const v2 = raw[1] || 'K';
+            const v3 = raw[2] || 'L';
+            document.getElementById('algSide1Label').textContent = `${v1}${v2}`;
+            document.getElementById('algSide2Label').textContent = `${v2}${v3}`;
+            document.getElementById('algSide3Label').textContent = `${v1}${v3}`;
+
+            const sel = document.getElementById('isoLegsSelect');
+            sel.options[0].textContent = `${v1}${v2} ≅ ${v2}${v3}`;
+            sel.options[1].textContent = `${v2}${v3} ≅ ${v1}${v3}`;
+            sel.options[2].textContent = `${v1}${v2} ≅ ${v1}${v3}`;
+        }
+
+        // Header Mode Pills
+        document.getElementById('modeAnglesBtn').addEventListener('click', () => { setMode('angles'); runSolver(); });
+        document.getElementById('modeClassifyBtn').addEventListener('click', () => { setMode('classify'); runSolver(); });
+        document.getElementById('modeSideAlgBtn').addEventListener('click', () => { setMode('side_algebra'); runSolver(); });
+
+        // Topology Selector
+        document.getElementById('topologySelect').addEventListener('change', (e) => {
+            setTopology(e.target.value);
+            runSolver();
+        });
+
+        // Classify Mode Quick Toggles & Live Inputs
+        ['clsAngA', 'clsAngB', 'clsAngC', 'clsSideA', 'clsSideB', 'clsSideC', 'clsUnitSelect'].forEach(id => {
+            document.getElementById(id).addEventListener('input', runSolver);
+            document.getElementById(id).addEventListener('change', runSolver);
+        });
+
+        document.getElementById('quickRightBtn').addEventListener('click', () => {
+            document.getElementById('clsAngC').value = '90';
+            if (!document.getElementById('clsAngA').value && !document.getElementById('clsAngB').value) {
+                document.getElementById('clsAngA').value = '37';
+            }
+            runSolver();
+        });
+
+        document.getElementById('quick2SidesBtn').addEventListener('click', () => {
+            const leg = randInt(7, 15);
+            const base = randInt(5, leg * 2 - 2);
+            document.getElementById('clsAngA').value = '';
+            document.getElementById('clsAngB').value = '';
+            document.getElementById('clsAngC').value = '';
+            document.getElementById('clsSideA').value = leg;
+            document.getElementById('clsSideB').value = leg;
+            document.getElementById('clsSideC').value = base;
+            runSolver();
+        });
+
+        document.getElementById('quick3SidesBtn').addEventListener('click', () => {
+            const s = randInt(6, 16);
+            document.getElementById('clsAngA').value = '';
+            document.getElementById('clsAngB').value = '';
+            document.getElementById('clsAngC').value = '';
+            document.getElementById('clsSideA').value = s;
+            document.getElementById('clsSideB').value = s;
+            document.getElementById('clsSideC').value = s;
+            runSolver();
+        });
+
+        // Side Algebra Toggles & Live Inputs
+        document.getElementById('algEquiBtn').addEventListener('click', () => { setAlgebraType('equilateral'); runSolver(); });
+        document.getElementById('algIsoBtn').addEventListener('click', () => { setAlgebraType('isosceles'); runSolver(); });
+        document.getElementById('isoLegsSelect').addEventListener('change', runSolver);
+        document.getElementById('algVertsInput').addEventListener('input', () => { updateAlgebraSideLabels(); runSolver(); });
+        ['algSide1', 'algSide2', 'algSide3'].forEach(id => {
+            document.getElementById(id).addEventListener('input', runSolver);
+        });
+
+        // Solve, Clear, Random Generators
+        document.getElementById('solveNowBtn').addEventListener('click', runSolver);
+
+        document.getElementById('clearInputsBtn').addEventListener('click', () => {
+            if (state.mode === 'angles') {
+                TOPOLOGIES[state.topology].fields.forEach(f => {
+                    const el = document.getElementById(`inp_${f.id}`);
+                    if (el) el.value = '?';
+                });
+            } else if (state.mode === 'classify') {
+                ['clsAngA', 'clsAngB', 'clsAngC', 'clsSideA', 'clsSideB', 'clsSideC'].forEach(id => {
+                    document.getElementById(id).value = '';
+                });
+            } else {
+                ['algSide1', 'algSide2', 'algSide3'].forEach(id => {
+                    document.getElementById(id).value = '';
+                });
+            }
+            runSolver();
+        });
+
+        document.querySelectorAll('.rand-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const cat = btn.getAttribute('data-rand');
+                generateRandomTriangleProblem(cat);
+            });
+        });
+
+        // Theorems Modal Controls
+        document.getElementById('theoremsBtn').addEventListener('click', () => {
+            document.getElementById('theoremsModal').classList.remove('hidden');
+        });
+        document.getElementById('closeTheoremsModalBtn').addEventListener('click', () => {
+            document.getElementById('theoremsModal').classList.add('hidden');
+        });
+
+        // Recenter & Copy Solution
+        document.getElementById('recenterBtn').addEventListener('click', () => {
+            state.camX = 0;
+            state.camY = 0;
+            state.scale = 1;
+            drawTriangleCanvas();
+            showToast('Canvas viewport recentered.');
+        });
+
+        function copySolution() {
+            if (!state.copyText) {
+                showToast('Nothing to copy yet.');
+                return;
+            }
+            try {
+                const ta = document.createElement('textarea');
+                ta.value = state.copyText;
+                ta.style.position = 'fixed';
+                ta.style.opacity = '0';
+                document.body.appendChild(ta);
+                ta.focus();
+                ta.select();
+                document.execCommand('copy');
+                document.body.removeChild(ta);
+                showToast('Triangle solution copied to clipboard!');
+            } catch {
+                showToast('Copy failed.');
+            }
+        }
+
+        document.getElementById('copySolutionBtn').addEventListener('click', copySolution);
+        document.getElementById('sidebarCopyBtn').addEventListener('click', copySolution);
+
+        /* ==========================================================================
+           13. INITIALIZATION ON WINDOW LOAD
+           ========================================================================== */
+        window.onload = function () {
+            resizeCanvas();
+            setTopology('single');
+            // Seed initial randomized interior angle problem
+            generateRandomTriangleProblem('interior');
+            setTimeout(() => {
+                showToast('Geometry.Solver — Triangle Angle Sum & Classification Engine ready.');
+            }, 350);
+        };
+    </script>
+</body>
+</html>
